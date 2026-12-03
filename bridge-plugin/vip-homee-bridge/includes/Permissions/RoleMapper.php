@@ -1,0 +1,53 @@
+<?php
+namespace VipHomee\Bridge\Permissions;
+
+use VipHomee\Bridge\Core\Settings;
+
+defined('ABSPATH') || exit;
+
+/**
+ * Deny by default: only administrators and the two dedicated roles get app access.
+ * (WooCommerce "shop_manager" does NOT automatically get access.)
+ */
+final class RoleMapper
+{
+    /** @return string[] */
+    public static function all_permissions(): array
+    {
+        return [
+            'dashboard.view', 'dashboard.financials',
+            'orders.view', 'orders.edit', 'orders.update_status',
+            'products.view', 'products.edit', 'products.update_stock',
+            'customers.view',
+            'invoices.view', 'invoices.manage',
+            'reports.view',
+            'notifications.view',
+            'users.manage', 'settings.manage',
+        ];
+    }
+
+    /** @return string[] */
+    public static function manager_only_permissions(): array
+    {
+        return ['dashboard.financials', 'orders.edit', 'products.edit', 'invoices.manage', 'reports.view', 'users.manage', 'settings.manage'];
+    }
+
+    /** @return string[] */
+    public static function default_seller_permissions(): array
+    {
+        return ['dashboard.view', 'orders.view', 'orders.update_status', 'products.view', 'products.update_stock', 'customers.view', 'notifications.view'];
+    }
+
+    /** @return array{role:string,permissions:string[]}|null */
+    public static function resolve(\WP_User $user): ?array
+    {
+        $roles = (array) $user->roles;
+        if (in_array('administrator', $roles, true) || in_array('vipb_manager', $roles, true)) {
+            return ['role' => 'manager', 'permissions' => self::all_permissions()];
+        }
+        if (in_array('vipb_seller', $roles, true)) {
+            return ['role' => 'seller', 'permissions' => Settings::seller_permissions()];
+        }
+        return null;
+    }
+}

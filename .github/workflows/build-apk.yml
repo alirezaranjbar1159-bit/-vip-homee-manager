@@ -1,0 +1,54 @@
+name: Build test APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "staging or production"
+        required: true
+        default: "staging"
+      base_url:
+        description: "Site URL, https only (e.g. https://staging.example.com)"
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+      - name: Static checks + PHP lint + PHP tests (a failure stops the APK build)
+        run: |
+          set -eo pipefail
+          python3 tool/static_checks.py
+          find bridge-plugin -name '*.php' -print0 | xargs -0 -n1 php -l
+          php bridge-plugin/vip-homee-bridge/tests/run.php
+          php bridge-plugin/vip-homee-bridge/tests/guard_test.php
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android project + patches
+        run: bash tool/bootstrap_android.sh
+      - name: Install, analyze, test
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Build APK
+        working-directory: app
+        run: |
+          flutter build apk --release \
+            --dart-define=VIPB_ENV=${{ github.event.inputs.env }} \
+            --dart-define=VIPB_BASE_URL=${{ github.event.inputs.base_url }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vip-homee-manager-${{ github.event.inputs.env }}-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk

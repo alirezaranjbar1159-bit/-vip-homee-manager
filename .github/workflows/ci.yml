@@ -1,0 +1,99 @@
+name: CI
+
+# Runs on every push / pull request / manually. Real tool runs: php -l, PHP tests,
+# flutter analyze, flutter test. Logs are uploaded as artifacts and a pass/fail summary is
+# written to the run page. A job that did not run is NOT a pass.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: Static consistency checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run static checks
+        run: python3 tool/static_checks.py | tee static-checks.log
+      - name: Summary
+        if: always()
+        run: echo "### Static checks - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-static-checks
+          path: static-checks.log
+
+  php:
+    name: PHP ${{ matrix.php }} (lint + tests)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["7.4", "8.3"]
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Syntax check (php -l) on every PHP file
+        run: find bridge-plugin -name '*.php' -print0 | xargs -0 -n1 php -l | tee php-lint-${{ matrix.php }}.log
+      - name: Pure-logic tests (tokens, refresh policy)
+        run: php bridge-plugin/vip-homee-bridge/tests/run.php | tee php-tests-${{ matrix.php }}.log
+      - name: Simulated guard/route tests (WordPress stubbed)
+        run: php bridge-plugin/vip-homee-bridge/tests/guard_test.php | tee -a php-tests-${{ matrix.php }}.log
+      - name: Summary
+        if: always()
+        run: echo "### PHP ${{ matrix.php }} - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-php-${{ matrix.php }}
+          path: php-*.log
+
+  flutter:
+    name: Flutter (analyze + test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate Android project + patches
+        run: bash tool/bootstrap_android.sh
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+      - name: flutter analyze
+        working-directory: app
+        run: flutter analyze | tee ../flutter-analyze.log
+      - name: flutter test
+        working-directory: app
+        run: flutter test --reporter expanded | tee ../flutter-test.log
+      - name: Summary
+        if: always()
+        run: echo "### Flutter analyze + test - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-flutter
+          path: flutter-*.log

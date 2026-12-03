@@ -1,0 +1,57 @@
+<?php
+namespace VipHomee\Bridge\Rest;
+
+use VipHomee\Bridge\Auth\Authenticator;
+use VipHomee\Bridge\Core\ReadOnlyGuard;
+use VipHomee\Bridge\Core\WritePolicy;
+
+defined('ABSPATH') || exit;
+
+final class Routes
+{
+    /** @var array<int,array{path:string,methods:string,guarded:bool}> */
+    private static $registry = [];
+
+    public static function register(): void
+    {
+        self::add('/health', 'GET', [HealthController::class, 'basic'], '__return_true');
+        self::add('/health/details', 'GET', [HealthController::class, 'details'], Authenticator::guard('settings.manage'));
+
+        self::add('/auth/login', 'POST', [AuthController::class, 'login'], '__return_true');
+        self::add('/auth/refresh', 'POST', [AuthController::class, 'refresh'], '__return_true');
+        self::add('/auth/logout', 'POST', [AuthController::class, 'logout'], Authenticator::guard());
+        self::add('/auth/logout-all', 'POST', [AuthController::class, 'logout_all'], Authenticator::guard());
+
+        self::add('/me', 'GET', [MeController::class, 'show'], Authenticator::guard());
+    }
+
+    /**
+     * The ONLY way routes are registered. Any route that can change data (see WritePolicy)
+     * is wrapped with the read-only guard automatically.
+     *
+     * @param string|string[] $methods
+     * @param callable        $callback
+     * @param callable        $permission
+     */
+    public static function add(string $path, $methods, $callback, $permission): void
+    {
+        $methods_label = is_array($methods) ? implode(',', $methods) : (string) $methods;
+        $guarded = WritePolicy::requires_guard($methods, $path);
+        if ($guarded) {
+            $permission = ReadOnlyGuard::wrap($permission);
+        }
+        self::$registry[] = ['path' => $path, 'methods' => $methods_label, 'guarded' => $guarded];
+
+        register_rest_route(VIPB_REST_NAMESPACE, $path, [
+            'methods'             => $methods,
+            'callback'            => $callback,
+            'permission_callback' => $permission,
+        ]);
+    }
+
+    /** @return array<int,array{path:string,methods:string,guarded:bool}> */
+    public static function registry(): array
+    {
+        return self::$registry;
+    }
+}

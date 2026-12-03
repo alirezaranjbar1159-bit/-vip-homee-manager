@@ -1,0 +1,55 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+class AppTheme {
+  static const String fontFamily = 'Vazirmatn'; // falls back to the system font if not bundled
+
+  static ThemeData get dark {
+    const scheme = ColorScheme.dark(
+      primary: AppColors.gold,
+      onPrimary: Colors.black,
+      secondary: AppColors.goldLight,
+      onSecondary: Colors.black,
+      surface: AppColors.surface,
+      onSurface: AppColors.text,
+      error: AppColors.danger,
+      onError: Colors.white,
+    );
+
+    OutlineInputBorder border(Color c) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c),
+        );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      fontFamily: fontFamily,
+      scaffoldBackgroundColor: AppColors.background,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surfaceHigh,
+        labelStyle: const TextStyle(color: AppColors.textMuted),
+        border: border(AppColors.goldBorder),
+        enabledBorder: border(AppColors.goldBorder),
+        focusedBorder: border(AppColors.gold),
+        errorBorder: border(AppColors.danger),
+        focusedErrorBorder: border(AppColors.danger),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.gold,
+          foregroundColor: Colors.black,
+          minimumSize: const Size.fromHeight(52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.goldLight),
+      ),
+    );
+  }
+}

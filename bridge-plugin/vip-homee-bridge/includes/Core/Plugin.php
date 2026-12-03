@@ -1,0 +1,67 @@
+<?php
+namespace VipHomee\Bridge\Core;
+
+use VipHomee\Bridge\Admin\SettingsPage;
+use VipHomee\Bridge\Audit\AuditLogger;
+use VipHomee\Bridge\Auth\SessionRepository;
+use VipHomee\Bridge\Rest\Routes;
+
+defined('ABSPATH') || exit;
+
+final class Plugin
+{
+    public static function boot(): void
+    {
+        if (!self::compatible()) {
+            add_action('admin_notices', [self::class, 'incompatible_notice']);
+            return; // quietly disable ourselves; never break the site
+        }
+
+        Activator::maybe_upgrade();
+
+        add_action('rest_api_init', [Routes::class, 'register']);
+        add_filter('rest_post_dispatch', [self::class, 'harden_headers'], 10, 3);
+        add_action('vipb_daily_cleanup', [self::class, 'cleanup']);
+        add_action('admin_notices', [self::class, 'woocommerce_notice']);
+        if (is_admin()) {
+            (new SettingsPage())->hook();
+        }
+    }
+
+    public static function compatible(): bool
+    {
+        return version_compare(PHP_VERSION, '7.4', '>=')
+            && version_compare(get_bloginfo('version'), '5.8', '>=');
+    }
+
+    public static function incompatible_notice(): void
+    {
+        echo '<div class="notice notice-error"><p>VIP HOMEE Bridge: requires PHP 7.4+ and WordPress 5.8+. The plugin is inactive.</p></div>';
+    }
+
+    public static function woocommerce_notice(): void
+    {
+        if (!current_user_can('activate_plugins') || class_exists('WooCommerce')) {
+            return;
+        }
+        echo '<div class="notice notice-warning"><p>VIP HOMEE Bridge: WooCommerce is not active. Login works, but store data endpoints (later stages) need WooCommerce.</p></div>';
+    }
+
+    /** @param mixed $result */
+    public static function harden_headers($result, $server, $request)
+    {
+        if ($result instanceof \WP_HTTP_Response && strpos($request->get_route(), '/' . VIPB_REST_NAMESPACE) === 0) {
+            $result->header('Cache-Control', 'no-store');
+            $result->header('Pragma', 'no-cache');
+            $result->header('X-Content-Type-Options', 'nosniff');
+        }
+        return $result;
+    }
+
+    public static function cleanup(): void
+    {
+        $now = time();
+        SessionRepository::prune($now);
+        AuditLogger::prune($now);
+    }
+}
