@@ -21,6 +21,7 @@ class MemoryTokenStore implements TokenStore {
 
 class FakeAuthApi implements AuthApi {
   int refreshCalls = 0;
+  int successfulRefreshes = 0;
   int logoutAllCalls = 0;
   Object? refreshError; // ApiError to throw
   Completer<void>? gate; // lets a test hold the refresh in flight
@@ -43,7 +44,8 @@ class FakeAuthApi implements AuthApi {
     if (gate != null) await gate!.future;
     final err = refreshError;
     if (err != null) throw err;
-    return result('r${refreshCalls + 1}');
+    successfulRefreshes++;
+    return result('r${successfulRefreshes + 1}');
   }
 
   @override
