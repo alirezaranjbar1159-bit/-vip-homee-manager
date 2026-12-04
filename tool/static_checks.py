@@ -97,6 +97,24 @@ for f in dart_files:
 report('Dart: no duplicate top-level type names',
        ['%s defined in %s' % (n, ', '.join(fs)) for n, fs in types.items() if len(fs) > 1])
 
+
+# Flutter 3.50 deprecated the in-SDK Material/Cupertino libraries and their flutter_localizations delegates.
+problems = []
+for f in dart_files + test_files:
+    for m in re.finditer(r"import\s+'(package:flutter/(?:material|cupertino)\.dart|package:flutter_localizations/[^']*)'", read(f)):
+        problems.append('%s imports deprecated %s (use material_ui / cupertino_ui)' % (rel(f), m.group(1)))
+report('Dart: no deprecated flutter/material.dart, flutter/cupertino.dart or flutter_localizations imports', problems)
+
+pub = read(os.path.join(APP, 'pubspec.yaml'))
+declared = set(re.findall(r'(?m)^  ([a-z_0-9]+):', pub))
+problems = []
+for f in dart_files + test_files:
+    for m in re.finditer(r"import\s+'package:([a-z_0-9]+)/", read(f)):
+        pkg = m.group(1)
+        if pkg not in declared and pkg != 'vip_homee_manager':
+            problems.append('%s imports package:%s which is not declared in pubspec.yaml' % (rel(f), pkg))
+report('Dart: every imported package is declared in pubspec.yaml', sorted(set(problems)))
+
 # Static members referenced on constant-holder classes must exist.
 problems = []
 all_src = {f: strip_dart_comments(read(f)) for f in dart_files + test_files}

@@ -58,3 +58,27 @@
 - جدول‌های جدید Bridge برای Idempotency و تاریخچه‌ی تغییر قیمت/موجودی (بالا رفتن `VIPB_DB_VERSION`).
 - «حذف محصول» در فهرست عملیات حساس آمده ولی در فهرست قابلیت‌ها نیست؛ در مرحله‌ی محصولات می‌پرسم که لازم است یا نه.
 - فاکتور: ساختار فعلی سایت (قالب فاکتور/افزونه‌ی PDF) برای اینکه «بدون وابستگی به ربات» ساخته شود.
+
+---
+
+## پیوست — رفع شکست `flutter analyze` در CI (Flutter 3.50)
+
+**گزارش CI:** ۱۱ هشدار `deprecated_member_use` (۹ import از `package:flutter/material.dart` + `GlobalMaterialLocalizations` + `GlobalCupertinoLocalizations`)، exit code 1.
+
+**علت (بر اساس مستندات رسمی Flutter، docs.flutter.dev › breaking-changes › material-ui-and-cupertino-ui):**
+- Flutter 3.50 (انتشار ۱۱ نوامبر ۲۰۲۶، Dart 3.14) کتابخانه‌های داخل SDK یعنی `package:flutter/material.dart` و `cupertino.dart` و delegateهای متناظرشان در `flutter_localizations` را رسماً **منسوخ** کرد. جایگزین رسمی: پکیج‌های مستقل `material_ui` و `cupertino_ui` (نسخه‌ی 1.0 از Flutter 3.47).
+- workflow ما `channel: stable` را بدون پین‌کردن نسخه داشت، پس CI بی‌صدا به ۳.۵۰ رفت. **این نسخه‌ی آزمایشی/غیرمنتظره نیست؛ نسخه‌ی stable است.** عدد دقیق نسخه‌ی اجرای شما را من ندیدم (لاگ کامل نرسید)؛ از این به بعد مرحله‌ی «Toolchain versions» آن را در Artifact (`toolchain-versions.log`) ثبت می‌کند.
+
+**تصمیم:** مهاجرت واقعی به `material_ui` (مسیر رسمی، API یکسان؛ کد اولیه‌ی ۱.۰.۰ با کد فریز‌شده‌ی فریم‌ورک یکی است)، نه ignore و نه خاموش کردن lint. معماری، RTL، تم، رنگ‌ها و UI دست نخورد.
+
+**فایل‌های تغییرکرده:**
+- `app/pubspec.yaml`: افزودن `material_ui: ^1.11.0`، حذف `flutter_localizations` (دیگر لازم نیست)، `environment` به Dart ≥ 3.13 / Flutter ≥ 3.47 (حداقل لازم material_ui از ۱.۴.۰)، نسخه‌ی build به `0.1.1+3`.
+- ۹ فایل Dart: فقط خط import عوض شد (و ترتیب import‌های package الفبایی شد): `lib/main.dart`, `lib/app.dart`, `lib/core/theme/app_theme.dart`, `lib/core/theme/app_colors.dart`, `lib/core/widgets/gold_card.dart`, `lib/core/widgets/state_views.dart`, `lib/features/auth/presentation/login_page.dart`, `offline_page.dart`, `lib/features/dashboard/presentation/dashboard_page.dart`.
+- `lib/app.dart`: `localizationsDelegates` از سه delegate منسوخ به `GlobalMaterialLocalizations.delegates` (شامل Material، Cupertino و Widgets) تغییر کرد. locale فارسی (`fa_IR`) و RTL همان قبلی است.
+- `.github/workflows/ci.yml` و `build-apk.yml`: Flutter روی `3.50.x` پین شد و نسخه‌ها در لاگ ثبت می‌شوند.
+- `tool/static_checks.py`: دو بررسی تازه (نبودن importهای منسوخ؛ اعلام‌شدن هر پکیج import‌شده در pubspec). روی تحویل قبلی شکست می‌خورد و روی نسخه‌ی جدید موفق است.
+
+**نامطمئن‌ها (صادقانه):**
+- `flutter pub get` اینجا اجرا نشد، پس `pubspec.lock` ساخته نشده و نسخه‌ی دقیق‌ حل‌شده‌ی `material_ui` را نمی‌دانم. وجود نسخه‌ی ۱.۱۱.۰ را از pub.dev تأیید کردم، ولی سازگاری کامل با ۳.۵۰.x با اجرای CI معلوم می‌شود.
+- فرض من (از مستندات): `material_ui.dart` خودش widgets/painting را export می‌کند و فونت آیکون با `uses-material-design: true` همچنان کار می‌کند. اگر `flutter analyze` خطای دیگری داد، لاگ را بفرستید.
+- Commit و Push **انجام نشد** (در این محیط مخزن git، شبکه و دسترسی به GitHub نیست). فایل patch و دستورها همراه این تحویل است.

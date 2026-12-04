@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
@@ -21,11 +20,9 @@ class VipHomeeApp extends StatelessWidget {
       theme: AppTheme.dark,
       locale: const Locale('fa', 'IR'),
       supportedLocales: const [Locale('fa', 'IR')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      // material_ui ships its own delegates; `.delegates` already contains the Material,
+      // Cupertino and Widgets localizations (replaces the delegates deprecated in Flutter 3.50).
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const _AppGate(),
     );
   }

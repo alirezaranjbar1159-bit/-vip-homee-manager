@@ -78,6 +78,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Pinned to the 3.50 line on purpose: an unpinned "stable" silently moved the project
+          # to 3.50 (Material/Cupertino deprecation). Bump deliberately, not by surprise.
+          flutter-version: "3.50.x"
+      - name: Toolchain versions (recorded in the log artifact)
+        run: |
+          set -o pipefail
+          { flutter --version; dart --version; } 2>&1 | tee toolchain-versions.log
       - name: Generate Android project + patches
         run: bash tool/bootstrap_android.sh
       - name: flutter pub get
@@ -96,4 +103,6 @@ jobs:
         if: always()
         with:
           name: log-flutter
-          path: flutter-*.log
+          path: |
+            flutter-*.log
+            toolchain-versions.log
