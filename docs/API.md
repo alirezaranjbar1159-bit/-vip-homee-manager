@@ -1,4 +1,4 @@
-# مستندات API — Bridge نسخه ۰.۱.۱ (api_version = 1)
+# مستندات API — Bridge نسخه ۰.۲.۰ (api_version = 1)
 
 پایه: `https://<سایت>/wp-json/vipmanager/v1` — همه‌ی پاسخ‌ها JSON و با `Cache-Control: no-store`.
 خطاها در قالب استاندارد وردپرس‌اند: `{"code": "...", "message": "...", "data": {"status": N}}`.
@@ -44,6 +44,40 @@
 ### GET `/me` — هر کاربر وارد‌شده
 خروجی: `user{id, display_name, role, permissions[]}`, `session{id, device_name}`, `server_time`.
 
+### GET `/dashboard/summary` — مجوز `dashboard.view` (فقط‌خواندنی)
+نیازمند ووکامرس. هر بلوک فقط با مجوز خودش می‌آید و **در غیر این صورت از پاسخ حذف می‌شود** (صفر نمی‌شود):
+`orders` + `recent_orders` ← `orders.view`؛ `sales` ← `dashboard.financials`؛ `customers` ← `customers.view`.
+پارامتر اختیاری: `refresh=1` (دور زدن کش؛ در بازه‌ی ۱۰ ثانیه‌ی خنک‌سازی مثل خواندن عادی از کش جواب می‌دهد).
+خروجی ۲۰۰:
+```
+generated_at (epoch), currency ("IRT" ...),
+orders:  { statuses: [{slug,label,count}], new_today: int }      // سفارش‌های ثبت‌شده‌ی امروز (به وقت فروشگاه)، بدون پیش‌نویس/زباله‌دان
+recent_orders: [ <سفارش خلاصه> × ۵ ],
+sales:   { decimals, paid_statuses[], today|last_7_days|last_30_days: {orders,gross,refunded,net},
+           daily: [{date:"YYYY-MM-DD",orders,net}] × ۷, truncated: bool },
+customers: { registered: int }
+```
+فروش = سفارش‌های با وضعیت «پرداخت‌شده» (`wc_get_is_paid_statuses()`، پیش‌فرض processing و completed) منهای بازگشت وجه. مبالغ **رشته‌ی اعشاری** هستند، نه عدد اعشاری. `truncated=true` یعنی تعداد سفارش‌ها از سقف ۳۰۰۰ بیشتر بود و مبالغ حداقل مقدار واقعی‌اند.
+کش سمت سرور ۳۰ ثانیه (هدر `X-VIPB-Cache: HIT|MISS`) و با هر تغییر سفارش ابطال می‌شود؛ کلید کش شامل واریانت مجوز است.
+خطاها: 400 `vipb_invalid_request` (refresh نامعتبر)؛ 503 `vipb_woocommerce_missing`؛ 500 `vipb_server_error`.
+
+### GET `/orders` — مجوز `orders.view` (فقط‌خواندنی)
+پارامترها: `page` (۱..۱۰۰۰۰، پیش‌فرض ۱)، `per_page` (۱..۵۰، پیش‌فرض ۲۰)، `status` (اسلاگ مثل `processing`، با/بدون `wc-`، یا `any`)، `refresh=1`. مرتب‌سازی: جدیدترین اول. وضعیت‌های `checkout-draft/auto-draft/draft/trash` هرگز نمایش داده نمی‌شوند.
+خروجی ۲۰۰: `generated_at, items[<سفارش خلاصه>], pagination{page,per_page,total,total_pages}, statuses[{slug,label,count}]`.
+**سفارش خلاصه:** `id, number, status, status_label, date_created (ISO 8601 با اختلاف ساعت فروشگاه، یا null), total (رشته‌ی اعشاری), currency, customer_name, items_count, payment_method_title`. در لیست هیچ تلفن، ایمیل یا آدرسی نیست.
+کش سمت سرور ۲۰ ثانیه، با هدر `X-VIPB-Cache`.
+خطاها: 400 `vipb_invalid_request` (page/per_page/status/refresh نامعتبر)؛ 503 `vipb_woocommerce_missing`؛ 500 `vipb_server_error`.
+
+### GET `/orders/{id}` — مجوز `orders.view` (فقط‌خواندنی)
+`id` فقط رقم (۱ تا ۱۲ رقم). کش نمی‌شود.
+خروجی ۲۰۰: `generated_at` و `order` شامل فیلدهای خلاصه به‌علاوه‌ی:
+`is_paid, date_paid, date_completed, payment_method, shipping_methods[], coupons[], customer_note, customer_id, contact_visible,`
+`customer{name, email?, phone?}, shipping{first_name,last_name,company,address_1,address_2,city,state,state_label,postcode,country,country_label,phone},`
+`billing{...}? , totals{subtotal,discount,shipping,tax,total,refunded}, items[{id,name,sku,product_id,variation_id,quantity,subtotal,total,discount}]`.
+**حریم خصوصی:** بدون مجوز `customers.view` فیلدهای `customer.email`، `customer.phone`، `shipping.phone` و کل بلوک `billing` **حذف** می‌شوند (`contact_visible=false`)؛ نام و آدرس ارسال می‌مانند چون برای ارسال لازم‌اند.
+**هرگز در پاسخ نیست:** کلید سفارش، IP و user-agent مشتری، شناسه‌ی تراکنش، cart hash، توکن پرداخت، متای خام.
+خطاها: 400 `vipb_invalid_request` (شناسه‌ی نامعتبر)؛ 404 `vipb_not_found` (سفارش وجود ندارد، بازگشت‌وجه/نوع دیگر است، یا پیش‌نویس/زباله‌دان است؛ پیام یکسان)؛ 503 `vipb_woocommerce_missing`؛ 500 `vipb_server_error`.
+
 ## نقش‌ها و مجوزها
 - `administrator` و `vipb_manager` → مدیر (همه‌ی مجوزها).
 - `vipb_seller` → فروشنده (پیش‌فرض: `dashboard.view, orders.view, orders.update_status, products.view, products.update_stock, customers.view, notifications.view`).
@@ -51,4 +85,4 @@
 - نام مجوزها: `dashboard.view, dashboard.financials, orders.view, orders.edit, orders.update_status, products.view, products.edit, products.update_stock, customers.view, invoices.view, invoices.manage, reports.view, notifications.view, users.manage, settings.manage`.
 
 ## رویدادهای لاگ ممیزی (`wp_vipb_audit`)
-`login (ok/failed/throttled/denied)`, `refresh (ok/ok_grace/invalid/reuse/revoked/expired/denied)`, `logout`, `logout_all`, `write_blocked`, `settings_read_only`, `admin_revoke_all`. رمز و توکن هرگز ثبت نمی‌شوند.
+`login (ok/failed/throttled/denied)`, `refresh (ok/ok_grace/invalid/reuse/revoked/expired/denied)`, `logout`, `logout_all`, `write_blocked`, `settings_read_only`, `admin_revoke_all`, `api_error` (استثنای غیرمنتظره‌ی مسیرهای فروشگاه؛ فقط نوع و محل خطا، بدون پیام و بدون داده‌ی مشتری). رمز و توکن هرگز ثبت نمی‌شوند.

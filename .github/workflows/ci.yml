@@ -54,6 +54,8 @@ jobs:
         run: php bridge-plugin/vip-homee-bridge/tests/run.php | tee php-tests-${{ matrix.php }}.log
       - name: Simulated guard/route tests (WordPress stubbed)
         run: php bridge-plugin/vip-homee-bridge/tests/guard_test.php | tee -a php-tests-${{ matrix.php }}.log
+      - name: Simulated orders/dashboard tests (WooCommerce faked, NOT a real store)
+        run: php bridge-plugin/vip-homee-bridge/tests/orders_test.php | tee -a php-tests-${{ matrix.php }}.log
       - name: Summary
         if: always()
         run: echo "### PHP ${{ matrix.php }} - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

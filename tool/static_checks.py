@@ -212,6 +212,53 @@ dart_perms = set(re.findall(r"\bcan\(\s*'([a-z_]+\.[a-z_]+)'\s*\)", dart_all))
 report('Contract: every permission name used in the app exists in RoleMapper',
        ['app checks permission %s which the Bridge does not define' % p for p in sorted(dart_perms - server_perms)])
 
+
+# --- routes: registered in PHP <-> documented <-> used by the app
+routes_src = read(os.path.join(INC, 'Rest', 'Routes.php'))
+php_routes = {}
+for m in re.finditer(r"self::add\('([^']+)',\s*'([A-Z, ]+)'", routes_src):
+    path = re.sub(r'\(\?P<(\w+)>[^)]*\)', r'{\1}', m.group(1))
+    php_routes[path] = m.group(2)
+api_md = read(os.path.join(ROOT, 'docs', 'API.md')) if os.path.exists(os.path.join(ROOT, 'docs', 'API.md')) else ''
+report('Docs: every route registered in Routes.php is documented in docs/API.md',
+       ['%s %s is not documented' % (php_routes[r], r) for r in sorted(php_routes) if ('`%s`' % r) not in api_md])
+# API paths are taken ONLY from the first literal argument of a call in a data-layer file
+# (_dio.post('/auth/login'), _api.getJson('/orders/$id'), _cached('/orders', ...)).
+# A bare "starts with /" scan is wrong: it also matches regex sources ('/+$'), the root marker ('/')
+# and path-segment helpers ('/$id'). Requiring "( 'literal'" with a letter right after the slash
+# excludes all of those, and calls that take a path but are not HTTP are skipped by name.
+# Limitation (by design): a path built in a variable cannot be seen by a static scan.
+_NOT_HTTP_CALLS = {'startsWith', 'endsWith', 'contains', 'replaceAll', 'replaceFirst', 'split', 'join',
+                   'indexOf', 'lastIndexOf', 'trim', 'RegExp', 'Uri', 'parse', 'tryParse', 'print', 'debugPrint'}
+_PATH_CALL = re.compile(r"\b(\w+)\s*(?:<[^<>()]*>)?\s*\(\s*(['\"])(/[A-Za-z][A-Za-z0-9_\-/${}]*)\2")
+used = set()
+for f in dart_files:
+    if '/data/' not in f.replace(os.sep, '/'):
+        continue  # API paths live only in data-layer files (repositories / api classes)
+    for m in _PATH_CALL.finditer(strip_dart_comments(read(f))):
+        if m.group(1) in _NOT_HTTP_CALLS:
+            continue
+        used.add(re.sub(r'\$\{[^}]*\}|\$\w+', '{id}', m.group(3)))
+report('Contract: every API path the app calls is a route the Bridge registers',
+       ['app calls %s but the Bridge has no such route' % u for u in sorted(used) if u not in php_routes]
+       + ([] if used else ['no API path found in any data-layer file: this check would be blind']))
+print('        paths found in the data layer: ' + ', '.join(sorted(used)))
+
+# --- JSON keys: every key the Dart models read must be emitted by the PHP payload builders
+php_payload_files = [os.path.join(INC, 'Woo', n) for n in ('OrderPresenter.php', 'DashboardData.php', 'Aggregate.php')] + \
+                    [os.path.join(INC, 'Rest', n) for n in ('OrdersController.php', 'DashboardController.php')]
+emitted = set()
+for f in php_payload_files:
+    if os.path.exists(f):
+        emitted |= set(re.findall(r"'(\w+)'\s*=>", read(f)))
+        emitted |= set(re.findall(r"\$\w+\['(\w+)'\]\s*=", read(f)))
+read_keys = set()
+for f in (os.path.join(LIB, 'features', 'orders', 'domain', 'order_models.dart'), os.path.join(LIB, 'features', 'dashboard', 'domain', 'dashboard_models.dart')):
+    if os.path.exists(f):
+        read_keys |= set(re.findall(r"\b(?:j|orders|customer|_m\([^)]*\))\['(\w+)'\]", strip_dart_comments(read(f))))
+report('Contract: every JSON key the app models read exists in the Bridge payload code',
+       ['app reads key "%s" which the Bridge never emits' % k for k in sorted(read_keys - emitted)])
+
 main = read(os.path.join(PLUGIN, 'vip-homee-bridge.php'))
 v_header = re.search(r'Version:\s+([\d.]+)', main)
 v_const = re.search(r"define\('VIPB_VERSION',\s*'([\d.]+)'", main)

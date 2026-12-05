@@ -1,68 +1,122 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/jalali.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/utils/persian_digits.dart';
 import '../../../core/widgets/gold_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/domain/session.dart';
 import '../../auth/presentation/auth_controller.dart';
-
-class ServerCheck {
-  const ServerCheck({required this.deviceName, required this.permissionCount});
-  final String deviceName;
-  final int permissionCount;
-}
-
-/// Calls the real GET /me with the real token: proves server + token + role are working.
-final serverCheckProvider = FutureProvider.autoDispose<ServerCheck>((ref) async {
-  final dio = ref.watch(authedDioProvider);
-  try {
-    final res = await dio.get<dynamic>('/me');
-    final d = res.data as Map;
-    final user = d['user'] as Map;
-    return ServerCheck(
-      deviceName: ((d['session'] as Map)['device_name'] ?? '').toString(),
-      permissionCount: (user['permissions'] as List).length,
-    );
-  } on DioException catch (e) {
-    throw ApiError.fromDio(e);
-  }
-});
+import '../../orders/domain/order_models.dart';
+import '../../orders/presentation/order_status.dart';
+import '../../orders/presentation/order_tile.dart';
+import '../../orders/presentation/orders_page.dart';
+import '../../orders/presentation/orders_providers.dart';
+import '../domain/dashboard_models.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
+
+  Future<void> _refresh(WidgetRef ref) async {
+    try {
+      await ref.read(ordersRepositoryProvider).dashboard(force: true);
+    } catch (_) {
+      // Shown by the provider below (it asks again and reports the error).
+    }
+    try {
+      await ref.refresh(dashboardProvider.future);
+    } catch (_) {
+      // The error state is rendered by the page.
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authControllerProvider);
     if (state is! Authenticated) return const SizedBox.shrink();
     final user = state.session.user;
+    final summary = ref.watch(dashboardProvider);
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _Header(user: user),
-            if (AppConfig.isStaging) ...[
-              const SizedBox(height: 12),
-              const _StagingStrip(),
+        child: RefreshIndicator(
+          color: AppColors.gold,
+          onRefresh: () => _refresh(ref),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              _Header(user: user),
+              if (AppConfig.isStaging) ...[
+                const SizedBox(height: 12),
+                const _StagingStrip(),
+              ],
+              const SizedBox(height: 16),
+              ...summary.when(
+                loading: () => const [Padding(padding: EdgeInsets.symmetric(vertical: 80), child: LoadingView(message: 'در حال دریافت اطلاعات فروشگاه...'))],
+                error: (e, _) => [
+                  GoldCard(
+                    child: ErrorView(
+                      title: 'دریافت اطلاعات داشبورد ناموفق بود',
+                      message: e is ApiError ? e.userMessage : 'خطای نامشخص',
+                      onRetry: () => ref.invalidate(dashboardProvider),
+                    ),
+                  ),
+                ],
+                data: (data) => _content(context, user, data),
+              ),
             ],
-            const SizedBox(height: 16),
-            _Tiles(user: user),
-            const SizedBox(height: 16),
-            const _ConnectionCard(),
-            const SizedBox(height: 16),
-            const GoldCard(
-              child: EmptyHint('نمودار فروش، سفارش‌ها، محصولات و سایر بخش‌ها در مراحل بعدی به داده‌ی واقعی فروشگاه وصل می‌شوند. تا آن زمان هیچ عدد نمونه‌ای نمایش داده نمی‌شود.'),
-            ),
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  List<Widget> _content(BuildContext context, AppUser user, DashboardSummary d) {
+    final tiles = <Widget>[
+      if (d.customersRegistered != null) _Tile(icon: Icons.people_alt_outlined, value: toPersianDigits(d.customersRegistered!), label: 'مشتریان ثبت‌نام‌شده'),
+      if (d.newToday != null) _Tile(icon: Icons.shopping_cart_outlined, value: toPersianDigits(d.newToday!), label: 'سفارش‌های جدید امروز'),
+      if (d.sales != null) _Tile(icon: Icons.payments_outlined, value: formatAmount(d.sales!.today.net), label: 'فروش امروز (${currencyLabel(d.currency)})'),
+    ];
+
+    return [
+      if (tiles.isNotEmpty)
+        Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: tiles[i]),
+          ],
+        ]),
+      if (d.statuses != null && d.statuses!.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _StatusCard(statuses: d.statuses!),
+      ],
+      if (d.sales != null) ...[
+        const SizedBox(height: 16),
+        _SalesCard(sales: d.sales!, currency: d.currency),
+      ],
+      if (d.hasOrders) ...[
+        const SizedBox(height: 16),
+        _RecentOrders(orders: d.recentOrders),
+      ],
+      if (tiles.isEmpty && !d.hasOrders)
+        const GoldCard(child: EmptyHint('دسترسی‌های حساب شما اجازه‌ی نمایش آمار فروشگاه را نمی‌دهد.')),
+      const SizedBox(height: 16),
+      Center(child: Text(_updatedAt(d.generatedAt), style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
+      const SizedBox(height: 8),
+    ];
+  }
+
+  String _updatedAt(int epochSeconds) {
+    if (epochSeconds <= 0) return '';
+    final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
+    return 'آخرین به‌روزرسانی: ${toPersianDigits('$hh:$mm')}  (برای تازه‌سازی صفحه را به پایین بکشید)';
   }
 }
 
@@ -122,29 +176,10 @@ class _StagingStrip extends StatelessWidget {
   }
 }
 
-class _Tiles extends StatelessWidget {
-  const _Tiles({required this.user});
-  final AppUser user;
-
-  @override
-  Widget build(BuildContext context) {
-    final tiles = <Widget>[
-      const _Tile(icon: Icons.people_alt_outlined, label: 'مشتریان'),
-      const _Tile(icon: Icons.shopping_cart_outlined, label: 'سفارش‌های جدید'),
-      if (user.can('dashboard.financials')) const _Tile(icon: Icons.payments_outlined, label: 'فروش امروز'),
-    ];
-    return Row(children: [
-      for (var i = 0; i < tiles.length; i++) ...[
-        if (i > 0) const SizedBox(width: 10),
-        Expanded(child: tiles[i]),
-      ],
-    ]);
-  }
-}
-
 class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.label});
+  const _Tile({required this.icon, required this.value, required this.label});
   final IconData icon;
+  final String value;
   final String label;
 
   @override
@@ -154,7 +189,7 @@ class _Tile extends StatelessWidget {
       child: Column(children: [
         Icon(icon, color: AppColors.gold, size: 30),
         const SizedBox(height: 10),
-        const Text('—', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
         const SizedBox(height: 4),
         Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
       ]),
@@ -162,30 +197,138 @@ class _Tile extends StatelessWidget {
   }
 }
 
-class _ConnectionCard extends ConsumerWidget {
-  const _ConnectionCard();
+class _StatusCard extends StatelessWidget {
+  const _StatusCard({required this.statuses});
+  final List<StatusCount> statuses;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final check = ref.watch(serverCheckProvider);
+  Widget build(BuildContext context) {
     return GoldCard(
-      child: check.when(
-        loading: () => const Padding(padding: EdgeInsets.all(12), child: LoadingView(message: 'بررسی اتصال به سرور...')),
-        error: (e, _) => ErrorView(
-          title: 'بررسی اتصال ناموفق بود',
-          message: e is ApiError ? e.userMessage : 'خطای نامشخص',
-          onRetry: () => ref.invalidate(serverCheckProvider),
-        ),
-        data: (d) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Row(children: [
-            Icon(Icons.verified_user_outlined, color: AppColors.success),
-            SizedBox(width: 8),
-            Text('اتصال امن به سرور برقرار است', style: TextStyle(fontWeight: FontWeight.w700)),
-          ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('وضعیت سفارش‌ها', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final s in statuses)
+            ActionChip(
+              label: Text('${orderStatusLabel(s.slug, s.label)}: ${toPersianDigits(s.count)}'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrdersListPage(initialStatus: s.slug))),
+              backgroundColor: AppColors.surfaceHigh,
+              side: BorderSide(color: orderStatusColor(s.slug).withAlpha(110)),
+              labelStyle: TextStyle(color: orderStatusColor(s.slug), fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _SalesCard extends StatelessWidget {
+  const _SalesCard({required this.sales, required this.currency});
+  final SalesSummary sales;
+  final String currency;
+
+  @override
+  Widget build(BuildContext context) {
+    return GoldCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('فروش (پس از کسر بازگشت وجه)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+        const SizedBox(height: 12),
+        _line('امروز', sales.today),
+        _line('۷ روز اخیر', sales.last7Days),
+        _line('۳۰ روز اخیر', sales.last30Days),
+        const SizedBox(height: 16),
+        _SalesBars(daily: sales.daily),
+        if (sales.truncated) ...[
           const SizedBox(height: 8),
-          Text('دستگاه: ${d.deviceName.isEmpty ? '-' : d.deviceName}  |  دسترسی‌ها: ${d.permissionCount}', style: const TextStyle(color: AppColors.textMuted)),
+          const Text('تعداد سفارش‌ها از سقف محاسبه بیشتر بود؛ مبالغ بالا حداقل مقدار واقعی‌اند.', style: TextStyle(color: AppColors.warning, fontSize: 12, height: 1.6)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _line(String label, SalesWindow w) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Expanded(child: Text(label, style: const TextStyle(color: AppColors.textMuted))),
+        Text(formatMoney(w.net, currency), style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(width: 8),
+        Text('(${toPersianDigits(w.orders)} سفارش)', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+      ]),
+    );
+  }
+}
+
+/// Daily net sales of the last 7 days, drawn with plain boxes (no chart package). The bar height is a
+/// visual ratio only; every figure shown as text comes from the server's decimal strings.
+class _SalesBars extends StatelessWidget {
+  const _SalesBars({required this.daily});
+  final List<DailySales> daily;
+
+  @override
+  Widget build(BuildContext context) {
+    if (daily.isEmpty) return const SizedBox.shrink();
+    final values = [for (final d in daily) double.tryParse(d.net) ?? 0.0];
+    final maxValue = values.fold<double>(0, (m, v) => v > m ? v : m);
+    const maxHeight = 90.0;
+
+    return Column(children: [
+      SizedBox(
+        height: maxHeight + 4,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < daily.length; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: maxValue <= 0 ? 3 : (values[i] / maxValue * maxHeight).clamp(3.0, maxHeight),
+                    decoration: BoxDecoration(
+                      color: i == daily.length - 1 ? AppColors.gold : AppColors.turquoise.withAlpha(170),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ]),
       ),
-    );
+      const SizedBox(height: 6),
+      Row(children: [
+        for (final d in daily)
+          Expanded(child: Text(formatJalaliMonthDay(d.date), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 10))),
+      ]),
+      if (maxValue <= 0) ...const [
+        SizedBox(height: 8),
+        Text('در ۷ روز اخیر فروشی ثبت نشده است.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+      ],
+    ]);
+  }
+}
+
+class _RecentOrders extends StatelessWidget {
+  const _RecentOrders({required this.orders});
+  final List<OrderSummary> orders;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: Text('آخرین سفارش‌ها', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight))),
+        TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OrdersListPage())),
+          child: const Text('همه‌ی سفارش‌ها'),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      if (orders.isEmpty)
+        const GoldCard(child: EmptyHint('هنوز سفارشی ثبت نشده است.'))
+      else
+        for (final o in orders) ...[
+          OrderTile(order: o),
+          const SizedBox(height: 10),
+        ],
+    ]);
   }
 }

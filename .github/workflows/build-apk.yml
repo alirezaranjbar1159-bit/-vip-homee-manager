@@ -27,6 +27,7 @@ jobs:
           find bridge-plugin -name '*.php' -print0 | xargs -0 -n1 php -l
           php bridge-plugin/vip-homee-bridge/tests/run.php
           php bridge-plugin/vip-homee-bridge/tests/guard_test.php
+          php bridge-plugin/vip-homee-bridge/tests/orders_test.php
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

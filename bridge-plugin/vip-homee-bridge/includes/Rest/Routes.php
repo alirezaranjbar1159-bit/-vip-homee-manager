@@ -23,6 +23,11 @@ final class Routes
         self::add('/auth/logout-all', 'POST', [AuthController::class, 'logout_all'], Authenticator::guard());
 
         self::add('/me', 'GET', [MeController::class, 'show'], Authenticator::guard());
+
+        // Stage 2 - read-only store data (WooCommerce required)
+        self::add('/dashboard/summary', 'GET', [DashboardController::class, 'summary'], Authenticator::guard('dashboard.view'));
+        self::add('/orders', 'GET', [OrdersController::class, 'index'], Authenticator::guard('orders.view'));
+        self::add('/orders/(?P<id>\d{1,12})', 'GET', [OrdersController::class, 'show'], Authenticator::guard('orders.view'));
     }
 
     /**

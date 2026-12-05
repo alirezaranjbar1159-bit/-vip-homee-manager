@@ -23,6 +23,10 @@ final class Plugin
         add_filter('rest_post_dispatch', [self::class, 'harden_headers'], 10, 3);
         add_action('vipb_daily_cleanup', [self::class, 'cleanup']);
         add_action('admin_notices', [self::class, 'woocommerce_notice']);
+        // Any order change retires the short-lived server-side caches of the dashboard / order list.
+        foreach (['woocommerce_new_order', 'woocommerce_update_order', 'woocommerce_order_status_changed', 'woocommerce_trash_order', 'woocommerce_delete_order'] as $hook) {
+            add_action($hook, [Cache::class, 'invalidate']);
+        }
         if (is_admin()) {
             (new SettingsPage())->hook();
         }
