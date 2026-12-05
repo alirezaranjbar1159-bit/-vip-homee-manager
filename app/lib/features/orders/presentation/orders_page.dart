@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/persian_digits.dart';
 import '../../../core/widgets/state_views.dart';
-import '../domain/order_models.dart';
 import 'order_status.dart';
 import 'order_tile.dart';
 import 'orders_providers.dart';

@@ -36,7 +36,8 @@ class OrderDetailPage extends ConsumerWidget {
           color: AppColors.gold,
           onRefresh: () async {
             try {
-              await ref.refresh(orderDetailProvider(orderId).future);
+              ref.invalidate(orderDetailProvider(orderId));
+              await ref.read(orderDetailProvider(orderId).future);
             } catch (_) {
               // The error is shown by the provider state; the indicator just stops.
             }
@@ -62,7 +63,7 @@ class _Content extends StatelessWidget {
         GoldCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Text('وضعیت', style: _muted)),
+              const Expanded(child: Text('وضعیت', style: _muted)),
               StatusPill(slug: s.status, serverLabel: s.statusLabel),
             ]),
             const SizedBox(height: 12),

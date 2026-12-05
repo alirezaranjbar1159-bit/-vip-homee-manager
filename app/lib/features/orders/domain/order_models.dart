@@ -1,5 +1,5 @@
-/// Models of GET /orders and GET /orders/{id} (see docs/API.md). Parsing is defensive: a missing or
-/// oddly typed field becomes an empty value instead of crashing the screen.
+// Models of GET /orders and GET /orders/{id} (see docs/API.md).
+// Parsing is defensive: missing or oddly typed fields become empty values.
 
 String _s(Object? v) => v == null ? '' : v.toString();
 int _i(Object? v) => v is num ? v.toInt() : (int.tryParse(_s(v)) ?? 0);

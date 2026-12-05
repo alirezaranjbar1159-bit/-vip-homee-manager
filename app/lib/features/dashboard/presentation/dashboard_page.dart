@@ -28,7 +28,8 @@ class DashboardPage extends ConsumerWidget {
       // Shown by the provider below (it asks again and reports the error).
     }
     try {
-      await ref.refresh(dashboardProvider.future);
+      ref.invalidate(dashboardProvider);
+      await ref.read(dashboardProvider.future);
     } catch (_) {
       // The error state is rendered by the page.
     }
