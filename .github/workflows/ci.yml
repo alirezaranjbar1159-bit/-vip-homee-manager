@@ -100,7 +100,7 @@ jobs:
         run: flutter test --reporter expanded | tee ../flutter-test.log
       - name: Build Android APK (debug)
         working-directory: app
-        run: flutter build apk --debug
+        run: flutter build apk --debug --dart-define=VIPB_BASE_URL=https://viphomee.ir
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
