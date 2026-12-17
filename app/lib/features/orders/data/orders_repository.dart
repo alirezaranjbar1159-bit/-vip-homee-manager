@@ -100,6 +100,15 @@ class OrdersRepository {
     await _api.postJson('/orders/$id/notes', {'note': note});
   }
 
+  Future<List<OrderNote>> orderNotes(int id) async {
+    final json = await _api.getJson('/orders/$id/notes');
+    final rows = json['items'];
+    if (rows is! List) {
+      throw const ApiError(kind: ApiErrorKind.unknown, code: 'bad_response', message: 'missing order notes');
+    }
+    return rows.whereType<Map>().map((e) => OrderNote.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   /// Not cached: the detail screen always shows the current state of the order.
   Future<OrderDetail> order(int id) async {
     final json = await _api.getJson('/orders/$id');
