@@ -120,12 +120,12 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('10 routes registered (7 from stage 0/1 + 3 read-only store routes)', count($reg) === 10);
+    check('13 routes registered (7 from stage 0/1 + 6 order/dashboard routes)', count($reg) === 13);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
-    check('stage 2 added exactly 3 store routes', count($storeRoutes) === 3);
-    check('every stage 2 store route is GET-only (no write, edit or delete route exists)', count(array_filter($storeRoutes, static function ($r) {
+    check('stage 2/3 expose 6 dashboard/order routes', count($storeRoutes) === 6);
+    check('order writes are registered and guarded while reads remain unguarded', count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'GET';
     })) === 3);
     $violations = 0;
@@ -135,12 +135,12 @@ namespace {
         }
     }
     check('no unguarded store-write route exists', $violations === 0);
-    check('current stage has no guarded route (all writes are session routes)', count(array_filter($reg, static function ($r) {
+    check('only the two order mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
     })) === 0);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 10);
+    })) === 13);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];

@@ -12,6 +12,9 @@ class FakeApi implements OrdersApi {
   final List<Map<String, String>> queries = [];
 
   @override
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async => {'ok': true};
+
+  @override
   Future<Map<String, dynamic>> getJson(String path, {Map<String, String>? query}) {
     final q = query ?? <String, String>{};
     queries.add(q);
