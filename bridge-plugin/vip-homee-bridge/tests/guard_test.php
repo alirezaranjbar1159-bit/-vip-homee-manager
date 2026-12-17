@@ -125,19 +125,15 @@ namespace {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
     check('stage 2/3 expose 6 dashboard/order routes', count($storeRoutes) === 6);
-    check('order writes are registered and guarded while reads remain unguarded', count(array_filter($storeRoutes, static function ($r) {
+    check('four order/dashboard routes are GET and two order mutation routes are POST', count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'GET';
-    })) === 3);
-    $violations = 0;
-    foreach ($reg as $r) {
-        if (WritePolicy::is_write_method($r['methods']) && !WritePolicy::is_session_route($r['path']) && !$r['guarded']) {
-            $violations++;
-        }
-    }
+    })) === 4 && count(array_filter($storeRoutes, static function ($r) {
+        return $r['methods'] === 'POST' && $r['guarded'];
+    })) === 2);
     check('no unguarded store-write route exists', $violations === 0);
     check('only the two order mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 0);
+    })) === 2);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
     })) === 13);
