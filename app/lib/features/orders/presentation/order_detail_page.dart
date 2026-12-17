@@ -49,6 +49,107 @@ class OrderDetailPage extends ConsumerWidget {
   }
 }
 
+class _OrderActions extends ConsumerStatefulWidget {
+  const _OrderActions({required this.orderId, required this.currentStatus});
+  final int orderId;
+  final String currentStatus;
+
+  @override
+  ConsumerState<_OrderActions> createState() => _OrderActionsState();
+}
+
+class _OrderActionsState extends ConsumerState<_OrderActions> {
+  late Future<List<StatusCount>> _statuses;
+  String? _selected;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _statuses = ref.read(ordersRepositoryProvider).orderStatuses();
+    _selected = widget.currentStatus;
+  }
+
+  Future<void> _saveStatus() async {
+    if (_selected == null || _selected == widget.currentStatus || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(ordersRepositoryProvider).updateOrderStatus(widget.orderId, _selected!);
+      ref.invalidate(orderDetailProvider(widget.orderId));
+      ref.invalidate(dashboardProvider);
+      ref.invalidate(ordersListProvider(''));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وضعیت سفارش تغییر کرد.')));
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.userMessage)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addNote() async {
+    final input = TextEditingController();
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('یادداشت داخلی سفارش'),
+        content: TextField(controller: input, maxLines: 4, maxLength: 2000,
+          decoration: const InputDecoration(hintText: 'این یادداشت برای مشتری ارسال نمی‌شود.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+          TextButton(onPressed: () => Navigator.pop(context, input.text.trim()), child: const Text('ثبت')),
+        ],
+      ),
+    );
+    input.dispose();
+    if (note == null || note.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(ordersRepositoryProvider).addPrivateNote(widget.orderId, note);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('یادداشت داخلی ثبت شد.')));
+    } on ApiError catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.userMessage)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GoldCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('مدیریت سفارش', style: _title),
+        const SizedBox(height: 8),
+        FutureBuilder<List<StatusCount>>(
+          future: _statuses,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return TextButton(onPressed: () => setState(() => _statuses = ref.read(ordersRepositoryProvider).orderStatuses()), child: const Text('بارگذاری وضعیت‌ها؛ تلاش دوباره'));
+            }
+            if (!snapshot.hasData) return const LinearProgressIndicator();
+            final statuses = snapshot.data!;
+            final current = statuses.any((x) => x.slug == _selected) ? _selected : (statuses.isEmpty ? null : statuses.first.slug);
+            return DropdownButtonFormField<String>(
+              value: current,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'وضعیت جدید'),
+              items: statuses.map((x) => DropdownMenuItem(value: x.slug, child: Text(orderStatusLabel(x.slug, x.label)))).toList(),
+              onChanged: _busy ? null : (v) => setState(() => _selected = v),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: FilledButton(onPressed: _busy || _selected == null || _selected == widget.currentStatus ? null : _saveStatus,
+            child: Text(_busy ? 'در حال انجام...' : 'ذخیره وضعیت'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton(onPressed: _busy ? null : _addNote, child: const Text('یادداشت داخلی'))),
+        ]),
+        const Text('یادداشت داخلی برای مشتری ارسال نمی‌شود.', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+      ]),
+    );
+  }
+}
+
 class _Content extends StatelessWidget {
   const _Content({required this.order});
   final OrderDetail order;
@@ -76,6 +177,8 @@ class _Content extends StatelessWidget {
             if (order.coupons.isNotEmpty) _row('کد تخفیف', order.coupons.join('، ')),
           ]),
         ),
+        const SizedBox(height: 12),
+        _OrderActions(orderId: s.id, currentStatus: s.status),
         const SizedBox(height: 12),
         _ItemsCard(order: order),
         const SizedBox(height: 12),
