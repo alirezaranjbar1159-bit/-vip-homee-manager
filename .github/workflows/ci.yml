@@ -102,11 +102,25 @@ jobs:
         working-directory: app
         run: flutter build apk --debug --dart-define=VIPB_BASE_URL=https://viphomee.ir
 
-      - name: Upload Android APK
+      - name: Upload Android debug APK (kept for diagnostics)
         uses: actions/upload-artifact@v4
         with:
           name: vip-homee-manager-debug-apk
           path: app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Build optimized Android release APKs (per ABI)
+        working-directory: app
+        run: >-
+          flutter build apk --release --split-per-abi
+          --dart-define=VIPB_ENV=staging
+          --dart-define=VIPB_BASE_URL=https://viphomee.ir
+
+      - name: Upload optimized Android release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: vip-homee-manager-release-apk-per-abi
+          path: app/build/app/outputs/flutter-apk/*-release.apk
           if-no-files-found: error
       - name: Summary
         if: always()

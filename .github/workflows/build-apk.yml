@@ -53,10 +53,11 @@ jobs:
       - name: Build APK
         working-directory: app
         run: |
-          flutter build apk --release \
+          flutter build apk --release --split-per-abi \
             --dart-define=VIPB_ENV=${{ github.event.inputs.env }} \
             --dart-define=VIPB_BASE_URL=${{ github.event.inputs.base_url }}
       - uses: actions/upload-artifact@v4
         with:
-          name: vip-homee-manager-${{ github.event.inputs.env }}-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          name: vip-homee-manager-${{ github.event.inputs.env }}-apk-per-abi
+          path: app/build/app/outputs/flutter-apk/*-release.apk
+          if-no-files-found: error
