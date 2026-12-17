@@ -79,6 +79,26 @@ customers: { registered: int }
 
 هر دو POST خودکار زیر ReadOnlyGuard قرار می‌گیرند؛ در حالت فقط‌خواندنی پاسخ `503 vipb_read_only` است.
 
+### GET `/orders/{id}/notes` — مجوز `orders.view`
+فقط یادداشت‌های داخلی کارکنان را برمی‌گرداند (حداکثر ۵۰ مورد، جدیدترین اول). یادداشت‌های قابل‌مشاهده برای مشتری در این مسیر برگردانده نمی‌شوند. خروجی: `{order_id, items:[{id,content,date_created,added_by}]}`.
+
+### GET `/products` — مجوز `products.view`
+پارامترها: `page`، `per_page` (حداکثر ۵۰) و `search` برای جست‌وجوی نام محصول. خروجی: `{items:[{id,name,sku,type,status,regular_price,sale_price,price,currency,stock_quantity,stock_status,manage_stock,permalink}],pagination}`.
+
+### GET `/products/{id}` — مجوز `products.view`
+جزئیات محصول ساده/متغیر والد را برمی‌گرداند؛ variation مستقل از این مسیر ویرایش نمی‌شود.
+
+### POST `/products/{id}/price` — مجوز `products.edit`
+ورودی: `{regular_price}` (عدد اعشاری نامنفی). قیمت عادی به‌روزرسانی می‌شود؛ اگر قیمت فروش از قیمت عادی جدید بیشتر باشد، قیمت فروش پاک می‌شود.
+
+### POST `/products/{id}/stock` — مجوز `products.update_stock`
+ورودی: `{stock_quantity}` (عدد صحیح نامنفی). مدیریت موجودی فعال و وضعیت موجود/ناموجود مطابق مقدار تنظیم می‌شود.
+
+### POST `/products/{id}/status` — مجوز `products.edit`
+ورودی: `{status}` فقط یکی از `publish`، `draft` یا `private`.
+
+تمام مسیرهای POST محصول به‌صورت خودکار زیر `ReadOnlyGuard` قرار می‌گیرند. هر تغییر موفق، رویداد ممیزی شامل شناسه محصول و مقادیر قبل/بعد (بدون داده محرمانه) ثبت می‌کند. هیچ endpoint نوشتنی از قفل فقط‌خواندنی مستثنا نیست.
+
 ### GET `/orders/{id}` — مجوز `orders.view` (فقط‌خواندنی)
 `id` فقط رقم (۱ تا ۱۲ رقم). کش نمی‌شود.
 خروجی ۲۰۰: `generated_at` و `order` شامل فیلدهای خلاصه به‌علاوه‌ی:
