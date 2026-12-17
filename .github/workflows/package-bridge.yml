@@ -3,7 +3,7 @@ name: Package VIP HOMEE Bridge
 on:
   push:
     branches:
-      - stage-3/order-management
+      - stage-4/products-and-notes
     paths:
       - 'bridge-plugin/vip-homee-bridge/**'
       - '.github/workflows/package-bridge.yml'
@@ -16,15 +16,16 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Stage 3
+      - name: Checkout Stage 4
         uses: actions/checkout@v4
         with:
-          ref: stage-3/order-management
+          ref: stage-4/products-and-notes
       - name: Validate plugin structure
         run: |
           test -f bridge-plugin/vip-homee-bridge/vip-homee-bridge.php
           test -f bridge-plugin/vip-homee-bridge/includes/Rest/Routes.php
           test -f bridge-plugin/vip-homee-bridge/includes/Rest/OrdersController.php
+          test -f bridge-plugin/vip-homee-bridge/includes/Rest/ProductsController.php
       - name: PHP syntax check
         run: |
           find bridge-plugin/vip-homee-bridge -name '*.php' -print0 | xargs -0 -n1 php -l
