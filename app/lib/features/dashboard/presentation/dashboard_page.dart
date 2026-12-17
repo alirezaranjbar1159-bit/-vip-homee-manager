@@ -16,6 +16,7 @@ import '../../orders/presentation/order_status.dart';
 import '../../orders/presentation/order_tile.dart';
 import '../../orders/presentation/orders_page.dart';
 import '../../orders/presentation/orders_providers.dart';
+import '../../products/presentation/products_page.dart';
 import '../domain/dashboard_models.dart';
 
 class DashboardPage extends ConsumerWidget {
@@ -116,6 +117,19 @@ class DashboardPage extends ConsumerWidget {
             Expanded(child: tiles[i]),
           ],
         ]),
+      if (user.can('products.view')) ...[
+        const SizedBox(height: 16),
+        GoldCard(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const CircleAvatar(backgroundColor: AppColors.surfaceHigh, child: Icon(Icons.inventory_2_outlined, color: AppColors.gold)),
+            title: const Text('مدیریت محصولات', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+            subtitle: const Text('جست‌وجو، قیمت و موجودی محصولات', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            trailing: const Icon(Icons.chevron_left, color: AppColors.gold),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductsPage())),
+          ),
+        ),
+      ],
       if (d.statuses != null && d.statuses!.isNotEmpty) ...[
         const SizedBox(height: 16),
         _StatusCard(statuses: d.statuses!),
