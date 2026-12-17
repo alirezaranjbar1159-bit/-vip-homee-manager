@@ -7,6 +7,12 @@ on:
     paths:
       - 'bridge-plugin/vip-homee-bridge/**'
       - '.github/workflows/package-bridge.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'bridge-plugin/vip-homee-bridge/**'
+      - '.github/workflows/package-bridge.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +25,7 @@ jobs:
       - name: Checkout Stage 4
         uses: actions/checkout@v4
         with:
-          ref: stage-4/products-and-notes
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Validate plugin structure
         run: |
           test -f bridge-plugin/vip-homee-bridge/vip-homee-bridge.php
