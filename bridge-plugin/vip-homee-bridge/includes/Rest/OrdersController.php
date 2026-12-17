@@ -123,6 +123,34 @@ final class OrdersController
     }
 
     /** @return \WP_REST_Response|\WP_Error */
+    /** GET /orders/{id}/notes: private notes only. */
+    public static function notes(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $id = (int) $request->get_param('id');
+            $order = $id > 0 ? wc_get_order($id) : false;
+            if (!($order instanceof \\WC_Order) || $order->get_type() !== 'shop_order'
+                || in_array($order->get_status(), OrdersQuery::HIDDEN_STATUSES, true)) {
+                return new \\WP_Error('vipb_not_found', 'Order not found.', ['status' => 404]);
+            }
+            if (!function_exists('wc_get_order_notes')) {
+                return new \\WP_Error('vipb_notes_unavailable', 'Order notes are unavailable.', ['status' => 503]);
+            }
+            $rows = wc_get_order_notes(['order_id' => $id, 'type' => 'internal', 'limit' => 50, 'orderby' => 'date_created', 'order' => 'DESC']);
+            $items = [];
+            foreach ((array) $rows as $note) {
+                $date = isset($note->date_created) && is_object($note->date_created) ? $note->date_created->date('c') : null;
+                $items[] = [
+                    'id' => isset($note->id) ? (int) $note->id : 0,
+                    'content' => OrderPresenter::text($note->content ?? '', 2000),
+                    'date_created' => $date,
+                    'added_by' => OrderPresenter::text($note->added_by ?? '', 120),
+                ];
+            }
+            return ApiGuard::ok(['order_id' => $id, 'items' => $items], false);
+        });
+    }
+
     public static function add_private_note(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
