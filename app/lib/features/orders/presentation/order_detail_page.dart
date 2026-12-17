@@ -129,7 +129,7 @@ class _OrderActionsState extends ConsumerState<_OrderActions> {
             final statuses = snapshot.data!;
             final current = statuses.any((x) => x.slug == _selected) ? _selected : (statuses.isEmpty ? null : statuses.first.slug);
             return DropdownButtonFormField<String>(
-              value: current,
+              initialValue: current,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'وضعیت جدید'),
               items: statuses.map((x) => DropdownMenuItem(value: x.slug, child: Text(orderStatusLabel(x.slug, x.label)))).toList(),
