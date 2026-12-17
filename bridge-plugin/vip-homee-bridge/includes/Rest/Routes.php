@@ -28,8 +28,8 @@ final class Routes
         self::add('/dashboard/summary', 'GET', [DashboardController::class, 'summary'], Authenticator::guard('dashboard.view'));
         self::add('/orders', 'GET', [OrdersController::class, 'index'], Authenticator::guard('orders.view'));
         self::add('/orders/statuses', 'GET', [OrdersController::class, 'statuses'], Authenticator::guard('orders.view'));
-        self::add('/orders/(?P<id>\\d{1,12})/status', 'POST', [OrdersController::class, 'update_status'], Authenticator::guard('orders.update_status'));
-        self::add('/orders/(?P<id>\\d{1,12})/notes', 'POST', [OrdersController::class, 'add_private_note'], Authenticator::guard('orders.add_note'));
+        self::add('/orders/(?P<id>\d{1,12})/status', 'POST', [OrdersController::class, 'update_status'], Authenticator::guard('orders.update_status'));
+        self::add('/orders/(?P<id>\d{1,12})/notes', 'POST', [OrdersController::class, 'add_private_note'], Authenticator::guard('orders.add_note'));
         self::add('/orders/(?P<id>\d{1,12})', 'GET', [OrdersController::class, 'show'], Authenticator::guard('orders.view'));
     }
 
