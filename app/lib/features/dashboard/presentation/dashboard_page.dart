@@ -79,9 +79,33 @@ class DashboardPage extends ConsumerWidget {
 
   List<Widget> _content(BuildContext context, AppUser user, DashboardSummary d) {
     final tiles = <Widget>[
-      if (d.customersRegistered != null) _Tile(icon: Icons.people_alt_outlined, value: toPersianDigits(d.customersRegistered!), label: 'مشتریان ثبت‌نام‌شده'),
-      if (d.newToday != null) _Tile(icon: Icons.shopping_cart_outlined, value: toPersianDigits(d.newToday!), label: 'سفارش‌های جدید امروز'),
-      if (d.sales != null) _Tile(icon: Icons.payments_outlined, value: formatAmount(d.sales!.today.net), label: 'فروش امروز (${currencyLabel(d.currency)})'),
+      if (d.customersRegistered != null)
+        _Tile(
+          icon: Icons.people_alt_outlined,
+          value: toPersianDigits(d.customersRegistered!),
+          label: 'مشتریان ثبت‌نام‌شده',
+          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('فهرست و مدیریت مشتریان در مرحله ۵ اضافه می‌شود.')),
+          ),
+        ),
+      if (d.newToday != null)
+        _Tile(
+          icon: Icons.shopping_cart_outlined,
+          value: toPersianDigits(d.newToday!),
+          label: 'سفارش‌های جدید امروز',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const OrdersListPage()),
+          ),
+        ),
+      if (d.sales != null)
+        _Tile(
+          icon: Icons.payments_outlined,
+          value: formatAmount(d.sales!.today.net),
+          label: 'فروش امروز (${currencyLabel(d.currency)})',
+          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('گزارش تفصیلی فروش در مرحله ۶ اضافه می‌شود.')),
+          ),
+        ),
     ];
 
     return [
@@ -178,22 +202,30 @@ class _StagingStrip extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.value, required this.label});
+  const _Tile({required this.icon, required this.value, required this.label, required this.onTap});
   final IconData icon;
   final String value;
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GoldCard(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-      child: Column(children: [
-        Icon(icon, color: AppColors.gold, size: 30),
-        const SizedBox(height: 10),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-        const SizedBox(height: 4),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-      ]),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: GoldCard(
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+          child: Column(children: [
+            Icon(icon, color: AppColors.gold, size: 30),
+            const SizedBox(height: 10),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+            const SizedBox(height: 4),
+            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          ]),
+        ),
+      ),
     );
   }
 }
