@@ -1,0 +1,147 @@
+<?php
+namespace VipHomee\\Bridge\\Rest;
+
+use VipHomee\\Bridge\\Auth\\Authenticator;
+use VipHomee\\Bridge\\Core\\Cache;
+use VipHomee\\Bridge\\Audit\\AuditLogger;
+
+defined('ABSPATH') || exit;
+
+/** Stage 4 product API. Every mutation is permission-checked and wrapped by ReadOnlyGuard in Routes. */
+final class ProductsController
+{
+    const MAX_PER_PAGE = 50;
+
+    public static function index(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $page = max(1, min(10000, absint($request->get_param('page') ?: 1)));
+            $per_page = max(1, min(self::MAX_PER_PAGE, absint($request->get_param('per_page') ?: 20)));
+            $search = sanitize_text_field((string) $request->get_param('search'));
+            $args = [
+                'status' => ['publish', 'private', 'draft'],
+                'limit' => $per_page,
+                'page' => $page,
+                'paginate' => true,
+                'orderby' => 'date',
+                'order' => 'DESC',
+                'return' => 'objects',
+            ];
+            if ($search !== '') {
+                $args['s'] = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
+            }
+            $result = wc_get_products($args);
+            $items = [];
+            foreach ($result->products as $product) {
+                if ($product instanceof \\WC_Product) {
+                    $items[] = self::present($product);
+                }
+            }
+            return ApiGuard::ok([
+                'items' => $items,
+                'pagination' => ['page' => $page, 'per_page' => $per_page, 'total' => (int) $result->total, 'total_pages' => (int) $result->max_num_pages],
+            ], false);
+        });
+    }
+
+    public static function show(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            return ApiGuard::ok(['product' => self::present($product)], false);
+        });
+    }
+
+    public static function update_price(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            $raw = $request->get_param('regular_price');
+            if (!is_scalar($raw) || !is_numeric((string) $raw) || (float) $raw < 0 || strlen((string) $raw) > 20) {
+                return new \\WP_Error('vipb_invalid_price', 'Invalid product price.', ['status' => 400]);
+            }
+            $before = (string) $product->get_regular_price();
+            $price = wc_format_decimal((string) $raw);
+            $product->set_regular_price($price);
+            $sale = (string) $product->get_sale_price();
+            if ($sale !== '' && (float) $sale > (float) $price) $product->set_sale_price('');
+            $product->save();
+            self::audit('product_price_updated', $product, ['from' => $before, 'to' => $price]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($product), 'updated' => 'price'], false);
+        });
+    }
+
+    public static function update_stock(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            $raw = $request->get_param('stock_quantity');
+            if (!is_numeric((string) $raw) || (string) $raw === '' || (float) $raw < 0 || floor((float) $raw) !== (float) $raw || (float) $raw > 100000000) {
+                return new \\WP_Error('vipb_invalid_stock', 'Stock must be a non-negative whole number.', ['status' => 400]);
+            }
+            $before = $product->get_stock_quantity();
+            $product->set_manage_stock(true);
+            $product->set_stock_quantity((int) $raw);
+            $product->set_stock_status((int) $raw > 0 ? 'instock' : 'outofstock');
+            $product->save();
+            self::audit('product_stock_updated', $product, ['from' => $before, 'to' => (int) $raw]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($product), 'updated' => 'stock'], false);
+        });
+    }
+
+    public static function update_status(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            $status = sanitize_key((string) $request->get_param('status'));
+            if (!in_array($status, ['publish', 'draft', 'private'], true)) {
+                return new \\WP_Error('vipb_invalid_status', 'Invalid product status.', ['status' => 400]);
+            }
+            $before = $product->get_status();
+            $product->set_status($status);
+            $product->save();
+            self::audit('product_status_updated', $product, ['from' => $before, 'to' => $status]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($product), 'updated' => 'status'], false);
+        });
+    }
+
+    private static function find(int $id)
+    {
+        if ($id < 1 || !function_exists('wc_get_product')) return null;
+        $product = wc_get_product($id);
+        return $product instanceof \\WC_Product && !$product->is_type('variation') ? $product : null;
+    }
+
+    private static function present(\\WC_Product $p): array
+    {
+        return [
+            'id' => (int) $p->get_id(),
+            'name' => sanitize_text_field($p->get_name()),
+            'sku' => sanitize_text_field($p->get_sku()),
+            'type' => sanitize_key($p->get_type()),
+            'status' => sanitize_key($p->get_status()),
+            'regular_price' => (string) $p->get_regular_price(),
+            'sale_price' => (string) $p->get_sale_price(),
+            'price' => (string) $p->get_price(),
+            'currency' => get_woocommerce_currency(),
+            'stock_quantity' => $p->get_stock_quantity() === null ? null : (int) $p->get_stock_quantity(),
+            'stock_status' => sanitize_key($p->get_stock_status()),
+            'manage_stock' => (bool) $p->get_manage_stock(),
+            'permalink' => esc_url_raw($p->get_permalink()),
+        ];
+    }
+
+    private static function audit(string $action, \\WC_Product $product, array $details): void
+    {
+        $ctx = Authenticator::context();
+        AuditLogger::log($action, 'ok', (int) $ctx['user']->ID, (int) $ctx['session']['id'],
+            ['product_id' => (int) $product->get_id()] + $details);
+    }
+}
