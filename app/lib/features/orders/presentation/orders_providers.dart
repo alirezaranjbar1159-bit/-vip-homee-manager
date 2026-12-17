@@ -17,6 +17,10 @@ final dashboardProvider = FutureProvider.autoDispose<DashboardSummary>((ref) {
   return ref.watch(ordersRepositoryProvider).dashboard();
 });
 
+final orderNotesProvider = FutureProvider.autoDispose.family<List<OrderNote>, int>((ref, id) {
+  return ref.watch(ordersRepositoryProvider).orderNotes(id);
+});
+
 final orderDetailProvider = FutureProvider.autoDispose.family<OrderDetail, int>((ref, id) {
   return ref.watch(ordersRepositoryProvider).order(id);
 });
