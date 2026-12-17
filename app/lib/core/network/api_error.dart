@@ -88,6 +88,12 @@ class ApiError implements Exception {
         return 'اتصال امن (HTTPS) برقرار نیست.';
       case 'vipb_invalid_status':
         return 'وضعیت انتخاب‌شده معتبر نیست.';
+      case 'vipb_invalid_price':
+        return 'قیمت واردشده معتبر نیست.';
+      case 'vipb_invalid_stock':
+        return 'موجودی باید عدد صحیح و غیرمنفی باشد.';
+      case 'vipb_variable_price_unsupported':
+        return 'برای محصول متغیر باید قیمت هر تنوع جداگانه ویرایش شود.';
       case 'vipb_read_only':
         return 'سرور در حالت فقط‌خواندنی است و تغییرات پذیرفته نمی‌شود.';
       case 'rest_no_route':
