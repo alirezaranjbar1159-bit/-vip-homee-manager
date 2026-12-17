@@ -262,6 +262,12 @@ class _SalesCard extends StatelessWidget {
 
 /// Daily net sales of the last 7 days, drawn with plain boxes (no chart package). The bar height is a
 /// visual ratio only; every figure shown as text comes from the server's decimal strings.
+
+double _finiteAmount(String value) {
+  final parsed = double.tryParse(value);
+  return parsed != null && parsed.isFinite && parsed > 0 ? parsed : 0.0;
+}
+
 class _SalesBars extends StatelessWidget {
   const _SalesBars({required this.daily});
   final List<DailySales> daily;
@@ -269,7 +275,10 @@ class _SalesBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (daily.isEmpty) return const SizedBox.shrink();
-    final values = [for (final d in daily) double.tryParse(d.net) ?? 0.0];
+    final values = [
+      for (final d in daily)
+        _finiteAmount(d.net),
+    ];
     final maxValue = values.fold<double>(0, (m, v) => v > m ? v : m);
     const maxHeight = 90.0;
 

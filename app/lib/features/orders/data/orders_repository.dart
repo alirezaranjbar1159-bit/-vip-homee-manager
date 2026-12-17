@@ -38,7 +38,7 @@ class _Entry {
 /// One instance belongs to one signed-in user: the provider drops it on logout / user change, so no
 /// data can survive into another session.
 class OrdersRepository {
-  OrdersRepository(this._api, {this.ttl = const Duration(seconds: 45), DateTime Function()? now}) : _now = now ?? DateTime.now;
+  OrdersRepository(this._api, {this.ttl = const Duration(seconds: 120), DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   final OrdersApi _api;
   final Duration ttl;

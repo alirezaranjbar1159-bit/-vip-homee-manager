@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
 /** GET /dashboard/summary - read-only. Uses only official WooCommerce / WordPress functions. */
 final class DashboardController
 {
-    const TTL = 30;
+    const TTL = 120; // Expensive sales aggregation is reused; order hooks invalidate the cache.
     const MAX_SALES_ORDERS = 3000;
 
     /** @return \WP_REST_Response|\WP_Error */
