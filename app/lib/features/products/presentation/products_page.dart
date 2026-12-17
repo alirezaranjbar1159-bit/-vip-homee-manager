@@ -11,18 +11,18 @@ import '../../../core/widgets/state_views.dart';
 import '../../auth/presentation/auth_controller.dart';
 
 class _Product {
-  const _Product({required this.id, required this.name, required this.sku, required this.status,
+  const _Product({required this.id, required this.name, required this.sku, required this.status, required this.type,
     required this.price, required this.regularPrice, required this.salePrice, required this.stock,
     required this.stockStatus, required this.manageStock, required this.currency});
   final int id;
-  final String name, sku, status, price, regularPrice, salePrice, stockStatus, currency;
+  final String name, sku, status, type, price, regularPrice, salePrice, stockStatus, currency;
   final int? stock;
   final bool manageStock;
 
   factory _Product.fromJson(Map<String, dynamic> j) => _Product(
     id: (j['id'] as num?)?.toInt() ?? 0,
     name: (j['name'] ?? '').toString(), sku: (j['sku'] ?? '').toString(),
-    status: (j['status'] ?? '').toString(), price: (j['price'] ?? '').toString(),
+    status: (j['status'] ?? '').toString(), type: (j['type'] ?? '').toString(), price: (j['price'] ?? '').toString(),
     regularPrice: (j['regular_price'] ?? '').toString(), salePrice: (j['sale_price'] ?? '').toString(),
     stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString(),
     manageStock: j['manage_stock'] == true, currency: (j['currency'] ?? '').toString(),
@@ -184,7 +184,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                               style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
                             Wrap(spacing: 8, runSpacing: 4, children: [
-                              if (canEdit) OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'price'),
+                              if (canEdit && p.type != 'variable') OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'price'),
                                 icon: const Icon(Icons.price_change_outlined), label: const Text('تغییر قیمت')),
                               if (canStock) OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'stock'),
                                 icon: const Icon(Icons.inventory_2_outlined), label: const Text('تغییر موجودی')),
