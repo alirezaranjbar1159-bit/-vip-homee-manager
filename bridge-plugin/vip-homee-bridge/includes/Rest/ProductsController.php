@@ -58,6 +58,9 @@ final class ProductsController
         return ApiGuard::run($request, static function () use ($request) {
             $product = self::find((int) $request->get_param('id'));
             if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            if ($product->is_type('variable')) {
+                return new \\WP_Error('vipb_variable_price_unsupported', 'Edit variation prices individually; the parent price is read-only.', ['status' => 400]);
+            }
             $raw = $request->get_param('regular_price');
             if (!is_scalar($raw) || !is_numeric((string) $raw) || (float) $raw < 0 || strlen((string) $raw) > 20) {
                 return new \\WP_Error('vipb_invalid_price', 'Invalid product price.', ['status' => 400]);
