@@ -7,11 +7,24 @@ import '../domain/order_models.dart';
 /// Thin seam over HTTP so the repository (and its cache) can be tested without a network.
 abstract class OrdersApi {
   Future<Map<String, dynamic>> getJson(String path, {Map<String, String>? query});
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body);
 }
 
 class HttpOrdersApi implements OrdersApi {
   HttpOrdersApi(this._dio);
   final Dio _dio;
+
+  @override
+  Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body) async {
+    try {
+      final res = await _dio.post<dynamic>(path, data: body);
+      final data = res.data;
+      if (data is Map) return Map<String, dynamic>.from(data);
+      throw const ApiError(kind: ApiErrorKind.unknown, code: 'bad_response', message: 'unexpected body');
+    } on DioException catch (e) {
+      throw ApiError.fromDio(e);
+    }
+  }
 
   @override
   Future<Map<String, dynamic>> getJson(String path, {Map<String, String>? query}) async {
@@ -67,6 +80,24 @@ class OrdersRepository {
     final query = <String, String>{'page': '$page', 'per_page': '$perPage'};
     if (status != null && status.isNotEmpty) query['status'] = status;
     return OrdersPage.fromJson(await _cached('/orders', query, force: force));
+  }
+
+  Future<List<StatusCount>> orderStatuses() async {
+    final json = await _api.getJson('/orders/statuses');
+    final rows = json['statuses'];
+    if (rows is! List) {
+      throw const ApiError(kind: ApiErrorKind.unknown, code: 'bad_response', message: 'missing statuses');
+    }
+    return rows.whereType<Map>().map((e) => StatusCount.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<void> updateOrderStatus(int id, String status) async {
+    await _api.postJson('/orders/$id/status', {'status': status});
+    clear();
+  }
+
+  Future<void> addPrivateNote(int id, String note) async {
+    await _api.postJson('/orders/$id/notes', {'note': note});
   }
 
   /// Not cached: the detail screen always shows the current state of the order.
