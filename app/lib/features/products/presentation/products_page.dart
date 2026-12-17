@@ -170,7 +170,10 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                       separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final p = _items[index];
-                        return GoldCard(
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _ProductDetailPage(productId: p.id))),
+                          child: GoldCard(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(children: [
                               Expanded(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.goldLight))),
@@ -192,7 +195,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                                 icon: const Icon(Icons.visibility_outlined), label: Text(p.status == 'publish' ? 'پیش‌نویس' : 'انتشار')),
                             ]),
                           ]),
-                        );
+                        ));
                       },
                     ),
                   ),
@@ -200,4 +203,81 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
       ]),
     );
   }
+}
+
+
+class _ProductDetailPage extends ConsumerStatefulWidget {
+  const _ProductDetailPage({required this.productId});
+  final int productId;
+
+  @override
+  ConsumerState<_ProductDetailPage> createState() => _ProductDetailPageState();
+}
+
+class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
+  late Future<_Product> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _fetch();
+  }
+
+  Future<_Product> _fetch() async {
+    final response = await ref.read(authedDioProvider).get<dynamic>('/products/${widget.productId}');
+    final data = response.data;
+    if (data is! Map || data['product'] is! Map) throw StateError('bad product detail response');
+    return _Product.fromJson(Map<String, dynamic>.from(data['product'] as Map));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('جزئیات محصول')),
+      body: FutureBuilder<_Product>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const LoadingView(message: 'در حال دریافت جزئیات محصول...');
+          }
+          if (snapshot.hasError) {
+            final error = snapshot.error;
+            return ErrorView(
+              title: 'دریافت جزئیات محصول ناموفق بود',
+              message: error is DioException ? ApiError.fromDio(error).userMessage : 'پاسخ سرور معتبر نیست.',
+              onRetry: () => setState(() => _future = _fetch()),
+            );
+          }
+          final p = snapshot.data!;
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+              const SizedBox(height: 12),
+              _detailRow('شناسه محصول', toPersianDigits(p.id)),
+              if (p.sku.isNotEmpty) _detailRow('کد محصول', toPersianDigits(p.sku)),
+              _detailRow('نوع', p.type == 'variable' ? 'متغیر' : p.type == 'simple' ? 'ساده' : p.type),
+              _detailRow('وضعیت', p.status == 'publish' ? 'منتشرشده' : p.status == 'draft' ? 'پیش‌نویس' : p.status),
+              _detailRow('قیمت فعلی', p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)),
+              _detailRow('قیمت عادی', p.regularPrice.isEmpty ? '—' : formatMoney(p.regularPrice, p.currency)),
+              if (p.salePrice.isNotEmpty) _detailRow('قیمت فروش ویژه', formatMoney(p.salePrice, p.currency)),
+              _detailRow('موجودی', p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)),
+              _detailRow('وضعیت موجودی', p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'),
+              _detailRow('مدیریت موجودی', p.manageStock ? 'فعال' : 'غیرفعال'),
+            ])),
+            const SizedBox(height: 12),
+            const GoldCard(child: Text('برای تغییر قیمت، موجودی یا وضعیت، از دکمه‌های همان محصول در فهرست محصولات استفاده کنید.', style: TextStyle(color: AppColors.textMuted, height: 1.7))),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(color: AppColors.textMuted))),
+      const SizedBox(width: 12),
+      Flexible(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
+    ]),
+  );
 }
