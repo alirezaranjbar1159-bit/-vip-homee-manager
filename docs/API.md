@@ -5,7 +5,7 @@
 احراز هویت: هدر `Authorization: Bearer <access_token>`. همه‌ی مسیرهای احراز‌شده فقط روی HTTPS کار می‌کنند.
 مجوزها در **سمت سرور** (`RoleMapper` + `Authenticator`) بررسی می‌شوند؛ مخفی کردن دکمه در اپ فقط راهنمای ظاهری است.
 
-**قفل فقط‌خواندنی:** هر مسیر غیر GET/HEAD/OPTIONS به‌جز چهار مسیر نشست (`/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`) خودکار با `ReadOnlyGuard` پوشانده می‌شود (`Routes::add` + `WritePolicy`). در حالت فقط‌خواندنی پاسخ `503 vipb_read_only` است و تلاش در لاگ ممیزی (`write_blocked`) ثبت می‌شود. فعلاً هیچ مسیر نوشتنی روی داده‌ی فروشگاه وجود ندارد.
+**قفل فقط‌خواندنی:** هر مسیر غیر GET/HEAD/OPTIONS به‌جز چهار مسیر نشست (`/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`) خودکار با `ReadOnlyGuard` پوشانده می‌شود (`Routes::add` + `WritePolicy`). در حالت فقط‌خواندنی پاسخ `503 vipb_read_only` است و تلاش در لاگ ممیزی (`write_blocked`) ثبت می‌شود. مسیرهای POST تغییر وضعیت و یادداشت خصوصی سفارش زیر همین قفل هستند.
 
 ## خطاهای عمومی مسیرهای احراز‌شده
 | کد HTTP | code | معنی |
@@ -68,6 +68,17 @@ customers: { registered: int }
 کش سمت سرور ۲۰ ثانیه، با هدر `X-VIPB-Cache`.
 خطاها: 400 `vipb_invalid_request` (page/per_page/status/refresh نامعتبر)؛ 503 `vipb_woocommerce_missing`؛ 500 `vipb_server_error`.
 
+### GET `/orders/statuses` — مجوز `orders.view`
+فهرست وضعیت‌های قابل‌استفاده‌ی ووکامرس برای فرم تغییر وضعیت.
+
+### POST `/orders/{id}/status` — مجوز `orders.update_status`
+ورودی JSON: `status` (اسلاگ وضعیت ووکامرس، با/بدون پیشوند `wc-`). فقط وضعیت‌های فعال فروشگاه پذیرفته می‌شوند. رویداد ممیزی `order_status_updated` ثبت می‌شود.
+
+### POST `/orders/{id}/notes` — مجوز مستقل `orders.add_note`
+ورودی JSON: `note`، متن ساده ۱ تا ۲۰۰۰ نویسه. یادداشت با `customer_note=false` ثبت می‌شود و برای مشتری ارسال نمی‌شود. لاگ فقط شناسه سفارش و طول یادداشت را نگه می‌دارد، نه متن آن. فروشنده و مدیر به‌صورت پیش‌فرض مجازند.
+
+هر دو POST خودکار زیر ReadOnlyGuard قرار می‌گیرند؛ در حالت فقط‌خواندنی پاسخ `503 vipb_read_only` است.
+
 ### GET `/orders/{id}` — مجوز `orders.view` (فقط‌خواندنی)
 `id` فقط رقم (۱ تا ۱۲ رقم). کش نمی‌شود.
 خروجی ۲۰۰: `generated_at` و `order` شامل فیلدهای خلاصه به‌علاوه‌ی:
@@ -80,9 +91,9 @@ customers: { registered: int }
 
 ## نقش‌ها و مجوزها
 - `administrator` و `vipb_manager` → مدیر (همه‌ی مجوزها).
-- `vipb_seller` → فروشنده (پیش‌فرض: `dashboard.view, orders.view, orders.update_status, products.view, products.update_stock, customers.view, notifications.view`).
+- `vipb_seller` → فروشنده (پیش‌فرض: `dashboard.view, orders.view, orders.update_status, orders.add_note, products.view, products.update_stock, customers.view, notifications.view`).
 - **`shop_manager` ووکامرس خودکار دسترسی ندارد** (۴۰۳ `vipb_no_app_access`) مگر نقش `vipb_manager` یا `vipb_seller` هم به او داده شود.
-- نام مجوزها: `dashboard.view, dashboard.financials, orders.view, orders.edit, orders.update_status, products.view, products.edit, products.update_stock, customers.view, invoices.view, invoices.manage, reports.view, notifications.view, users.manage, settings.manage`.
+- نام مجوزها: `dashboard.view, dashboard.financials, orders.view, orders.edit, orders.update_status, orders.add_note, products.view, products.edit, products.update_stock, customers.view, invoices.view, invoices.manage, reports.view, notifications.view, users.manage, settings.manage`.
 
 ## رویدادهای لاگ ممیزی (`wp_vipb_audit`)
 `login (ok/failed/throttled/denied)`, `refresh (ok/ok_grace/invalid/reuse/revoked/expired/denied)`, `logout`, `logout_all`, `write_blocked`, `settings_read_only`, `admin_revoke_all`, `api_error` (استثنای غیرمنتظره‌ی مسیرهای فروشگاه؛ فقط نوع و محل خطا، بدون پیام و بدون داده‌ی مشتری). رمز و توکن هرگز ثبت نمی‌شوند.

@@ -16,7 +16,7 @@ final class RoleMapper
     {
         return [
             'dashboard.view', 'dashboard.financials',
-            'orders.view', 'orders.edit', 'orders.update_status',
+            'orders.view', 'orders.edit', 'orders.update_status', 'orders.add_note',
             'products.view', 'products.edit', 'products.update_stock',
             'customers.view',
             'invoices.view', 'invoices.manage',
@@ -35,7 +35,7 @@ final class RoleMapper
     /** @return string[] */
     public static function default_seller_permissions(): array
     {
-        return ['dashboard.view', 'orders.view', 'orders.update_status', 'products.view', 'products.update_stock', 'customers.view', 'notifications.view'];
+        return ['dashboard.view', 'orders.view', 'orders.update_status', 'orders.add_note', 'products.view', 'products.update_stock', 'customers.view', 'notifications.view'];
     }
 
     /** @return array{role:string,permissions:string[]}|null */
