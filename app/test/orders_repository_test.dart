@@ -129,6 +129,21 @@ void main() {
     expect(api.calls.length, 2);
   });
 
+  test('order status update uses the protected POST endpoint and clears cache', () async {
+    final api = FakeApi((p, q) async => _ordersJson());
+    final repo = OrdersRepository(api, now: now);
+    await repo.updateOrderStatus(42, 'processing');
+    expect(api.calls.single.path, '/orders/42/status');
+    expect(api.calls.single.query, {'status': 'processing'});
+  });
+
+  test('private note uses its separate endpoint', () async {
+    final api = FakeApi((p, q) async => _ordersJson());
+    await OrdersRepository(api, now: now).addPrivateNote(42, 'پیگیری ارسال');
+    expect(api.calls.single.path, '/orders/42/notes');
+    expect(api.calls.single.query, {'note': 'پیگیری ارسال'});
+  });
+
   test('clear() drops the memory cache', () async {
     final api = FakeApi((p, q) async => _ordersJson());
     final repo = OrdersRepository(api, now: now);
