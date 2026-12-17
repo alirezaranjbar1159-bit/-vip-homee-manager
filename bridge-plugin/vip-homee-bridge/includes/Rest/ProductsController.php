@@ -1,9 +1,9 @@
 <?php
-namespace VipHomee\\Bridge\\Rest;
+namespace VipHomee\Bridge\Rest;
 
-use VipHomee\\Bridge\\Auth\\Authenticator;
-use VipHomee\\Bridge\\Core\\Cache;
-use VipHomee\\Bridge\\Audit\\AuditLogger;
+use VipHomee\Bridge\Auth\Authenticator;
+use VipHomee\Bridge\Core\Cache;
+use VipHomee\Bridge\Audit\AuditLogger;
 
 defined('ABSPATH') || exit;
 
@@ -12,7 +12,7 @@ final class ProductsController
 {
     const MAX_PER_PAGE = 50;
 
-    public static function index(\\WP_REST_Request $request)
+    public static function index(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $page = max(1, min(10000, absint($request->get_param('page') ?: 1)));
@@ -33,7 +33,7 @@ final class ProductsController
             $result = wc_get_products($args);
             $items = [];
             foreach ($result->products as $product) {
-                if ($product instanceof \\WC_Product) {
+                if ($product instanceof \WC_Product) {
                     $items[] = self::present($product);
                 }
             }
@@ -44,26 +44,26 @@ final class ProductsController
         });
     }
 
-    public static function show(\\WP_REST_Request $request)
+    public static function show(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $product = self::find((int) $request->get_param('id'));
-            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            if (!$product) return new \WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
             return ApiGuard::ok(['product' => self::present($product)], false);
         });
     }
 
-    public static function update_price(\\WP_REST_Request $request)
+    public static function update_price(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $product = self::find((int) $request->get_param('id'));
-            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            if (!$product) return new \WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
             if ($product->is_type('variable')) {
-                return new \\WP_Error('vipb_variable_price_unsupported', 'Edit variation prices individually; the parent price is read-only.', ['status' => 400]);
+                return new \WP_Error('vipb_variable_price_unsupported', 'Edit variation prices individually; the parent price is read-only.', ['status' => 400]);
             }
             $raw = $request->get_param('regular_price');
             if (!is_scalar($raw) || !is_numeric((string) $raw) || (float) $raw < 0 || strlen((string) $raw) > 20) {
-                return new \\WP_Error('vipb_invalid_price', 'Invalid product price.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_price', 'Invalid product price.', ['status' => 400]);
             }
             $before = (string) $product->get_regular_price();
             $price = wc_format_decimal((string) $raw);
@@ -77,14 +77,14 @@ final class ProductsController
         });
     }
 
-    public static function update_stock(\\WP_REST_Request $request)
+    public static function update_stock(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $product = self::find((int) $request->get_param('id'));
-            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            if (!$product) return new \WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
             $raw = $request->get_param('stock_quantity');
             if (!is_numeric((string) $raw) || (string) $raw === '' || (float) $raw < 0 || floor((float) $raw) !== (float) $raw || (float) $raw > 100000000) {
-                return new \\WP_Error('vipb_invalid_stock', 'Stock must be a non-negative whole number.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_stock', 'Stock must be a non-negative whole number.', ['status' => 400]);
             }
             $before = $product->get_stock_quantity();
             $product->set_manage_stock(true);
@@ -97,14 +97,14 @@ final class ProductsController
         });
     }
 
-    public static function update_status(\\WP_REST_Request $request)
+    public static function update_status(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $product = self::find((int) $request->get_param('id'));
-            if (!$product) return new \\WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            if (!$product) return new \WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
             $status = sanitize_key((string) $request->get_param('status'));
             if (!in_array($status, ['publish', 'draft', 'private'], true)) {
-                return new \\WP_Error('vipb_invalid_status', 'Invalid product status.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_status', 'Invalid product status.', ['status' => 400]);
             }
             $before = $product->get_status();
             $product->set_status($status);
@@ -119,10 +119,10 @@ final class ProductsController
     {
         if ($id < 1 || !function_exists('wc_get_product')) return null;
         $product = wc_get_product($id);
-        return $product instanceof \\WC_Product && !$product->is_type('variation') ? $product : null;
+        return $product instanceof \WC_Product && !$product->is_type('variation') ? $product : null;
     }
 
-    private static function present(\\WC_Product $p): array
+    private static function present(\WC_Product $p): array
     {
         return [
             'id' => (int) $p->get_id(),
@@ -141,7 +141,7 @@ final class ProductsController
         ];
     }
 
-    private static function audit(string $action, \\WC_Product $product, array $details): void
+    private static function audit(string $action, \WC_Product $product, array $details): void
     {
         $ctx = Authenticator::context();
         AuditLogger::log($action, 'ok', (int) $ctx['user']->ID, (int) $ctx['session']['id'],
