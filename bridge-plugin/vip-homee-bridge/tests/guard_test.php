@@ -125,6 +125,19 @@ namespace {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
     check('dashboard and order routes include note history (7 routes)', count($storeRoutes) === 7);
+    $productRoutes = array_values(array_filter($reg, static function ($r) {
+        return strpos($r['path'], '/products') === 0;
+    }));
+    check('five product routes are registered', count($productRoutes) === 5);
+    check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
+        return $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 2);
+    check('all three product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
+        return $r['methods'] === 'POST' && $r['guarded'];
+    })) === 3);
+    check('private order-note history is a GET route', count(array_filter($storeRoutes, static function ($r) {
+        return $r['path'] === '/orders/(?P<id>\\\\d{1,12})/notes' && $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 1);
     check('five dashboard/order routes are GET and two order mutation routes are POST', count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'GET';
     })) === 5 && count(array_filter($storeRoutes, static function ($r) {
