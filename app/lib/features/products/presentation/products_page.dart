@@ -98,7 +98,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
     final value = await _ask(isPrice ? 'تغییر قیمت محصول' : 'تغییر موجودی محصول',
       isPrice ? 'قیمت عادی' : 'تعداد موجودی',
       isPrice ? product.regularPrice : (product.stock?.toString() ?? '0'));
-    if (value == null || value.isEmpty) return;
+    if (!mounted || value == null || value.isEmpty) return;
     if (isPrice && (double.tryParse(value) == null || double.parse(value) < 0)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت معتبر وارد کنید.')));
       return;
