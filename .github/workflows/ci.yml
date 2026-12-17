@@ -65,6 +65,29 @@ jobs:
           name: log-php-${{ matrix.php }}
           path: php-*.log
 
+  bridge-package:
+    name: Build installable Bridge ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate plugin structure
+        run: |
+          test -f bridge-plugin/vip-homee-bridge/vip-homee-bridge.php
+          test -f bridge-plugin/vip-homee-bridge/includes/Rest/Routes.php
+          test -f bridge-plugin/vip-homee-bridge/includes/Rest/ProductsController.php
+      - name: Build installable ZIP
+        run: |
+          mkdir -p dist
+          zip -r dist/vip-homee-bridge-0.2.0.zip vip-homee-bridge
+        working-directory: bridge-plugin
+      - name: Upload Bridge ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: vip-homee-bridge-0.2.0
+          path: bridge-plugin/dist/vip-homee-bridge-0.2.0.zip
+          if-no-files-found: error
+          retention-days: 30
+
   flutter:
     name: Flutter (analyze + test)
     runs-on: ubuntu-latest
