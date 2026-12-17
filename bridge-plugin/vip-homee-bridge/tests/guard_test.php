@@ -136,7 +136,7 @@ namespace {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 3);
     check('private order-note history is a GET route', count(array_filter($storeRoutes, static function ($r) {
-        return $r['path'] === '/orders/(?P<id>\\\\d{1,12})/notes' && $r['methods'] === 'GET' && !$r['guarded'];
+        return $r['path'] === '/orders/(?P<id>\\d{1,12})/notes' && $r['methods'] === 'GET' && !$r['guarded'];
     })) === 1);
     check('five dashboard/order routes are GET and two order mutation routes are POST', count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'GET';
