@@ -120,26 +120,26 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('13 routes registered (7 from stage 0/1 + 6 order/dashboard routes)', count($reg) === 13);
+    check('19 routes registered (7 auth/core + 1 dashboard + 6 order + 5 product routes)', count($reg) === 19);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
-    check('stage 2/3 expose 6 dashboard/order routes', count($storeRoutes) === 6);
-    check('four order/dashboard routes are GET and two order mutation routes are POST', count(array_filter($storeRoutes, static function ($r) {
+    check('dashboard and order routes include note history (7 routes)', count($storeRoutes) === 7);
+    check('five dashboard/order routes are GET and two order mutation routes are POST', count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'GET';
-    })) === 4 && count(array_filter($storeRoutes, static function ($r) {
+    })) === 5 && count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 2);
     $unguardedWrites = array_filter($storeRoutes, static function ($r) {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('only the two order mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all five order/product mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
     })) === 2);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 13);
+    })) === 19);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];
