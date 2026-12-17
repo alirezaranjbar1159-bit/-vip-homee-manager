@@ -136,7 +136,7 @@ namespace {
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
     check('all five order/product mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 2);
+    })) === 5);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
     })) === 19);
