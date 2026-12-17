@@ -29,7 +29,15 @@ final class Routes
         self::add('/orders', 'GET', [OrdersController::class, 'index'], Authenticator::guard('orders.view'));
         self::add('/orders/statuses', 'GET', [OrdersController::class, 'statuses'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/status', 'POST', [OrdersController::class, 'update_status'], Authenticator::guard('orders.update_status'));
+        self::add('/orders/(?P<id>\\d{1,12})/notes', 'GET', [OrdersController::class, 'notes'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/notes', 'POST', [OrdersController::class, 'add_private_note'], Authenticator::guard('orders.add_note'));
+
+        // Stage 4 - product catalogue and controlled product updates
+        self::add('/products', 'GET', [ProductsController::class, 'index'], Authenticator::guard('products.view'));
+        self::add('/products/(?P<id>\\d{1,12})', 'GET', [ProductsController::class, 'show'], Authenticator::guard('products.view'));
+        self::add('/products/(?P<id>\\d{1,12})/price', 'POST', [ProductsController::class, 'update_price'], Authenticator::guard('products.edit'));
+        self::add('/products/(?P<id>\\d{1,12})/stock', 'POST', [ProductsController::class, 'update_stock'], Authenticator::guard('products.update_stock'));
+        self::add('/products/(?P<id>\\d{1,12})/status', 'POST', [ProductsController::class, 'update_status'], Authenticator::guard('products.edit'));
         self::add('/orders/(?P<id>\d{1,12})', 'GET', [OrdersController::class, 'show'], Authenticator::guard('orders.view'));
     }
 
