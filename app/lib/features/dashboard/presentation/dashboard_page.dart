@@ -117,7 +117,8 @@ class DashboardPage extends ConsumerWidget {
             Expanded(child: tiles[i]),
           ],
         ]),
-      if (user.can('products.view')) ...[
+      // Managers always see the product entry point; sellers see it only when granted.
+      if (user.isManager || user.can('products.view')) ...[
         const SizedBox(height: 16),
         GoldCard(
           child: ListTile(
