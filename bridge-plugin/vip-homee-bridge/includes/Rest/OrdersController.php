@@ -3,6 +3,7 @@ namespace VipHomee\Bridge\Rest;
 
 use VipHomee\Bridge\Auth\Authenticator;
 use VipHomee\Bridge\Core\Cache;
+use VipHomee\Bridge\Audit\AuditLogger;
 use VipHomee\Bridge\Woo\OrderPresenter;
 use VipHomee\Bridge\Woo\OrdersQuery;
 
@@ -76,6 +77,77 @@ final class OrdersController
     }
 
     /** @return \WP_REST_Response|\WP_Error */
+    /** @return \WP_REST_Response|\WP_Error */
+    public static function statuses(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () {
+            $statuses = OrdersQuery::visible_statuses(wc_get_order_statuses());
+            $items = [];
+            foreach ($statuses as $slug => $label) {
+                $items[] = ['slug' => (string) $slug, 'label' => (string) $label];
+            }
+            return ApiGuard::ok(['statuses' => $items], false);
+        });
+    }
+
+    /** @return \WP_REST_Response|\WP_Error */
+    public static function update_status(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $id = (int) $request->get_param('id');
+            $raw = $request->get_param('status');
+            $statuses = OrdersQuery::visible_statuses(wc_get_order_statuses());
+            if ($id < 1 || !is_string($raw) || $raw === '' || strlen($raw) > 64) {
+                return new \WP_Error('vipb_invalid_request', 'Invalid order status request.', ['status' => 400]);
+            }
+            $slug = sanitize_key(preg_replace('/^wc-/', '', trim($raw)));
+            if (!array_key_exists($slug, $statuses)) {
+                return new \WP_Error('vipb_invalid_status', 'Invalid order status.', ['status' => 400]);
+            }
+            $order = wc_get_order($id);
+            if (!($order instanceof \WC_Order) || $order->get_type() !== 'shop_order'
+                || in_array($order->get_status(), OrdersQuery::HIDDEN_STATUSES, true)) {
+                return new \WP_Error('vipb_not_found', 'Order not found.', ['status' => 404]);
+            }
+            $before = (string) $order->get_status();
+            if ($before !== $slug) {
+                $order->update_status($slug, '', true);
+            }
+            $ctx = Authenticator::context();
+            AuditLogger::log('order_status_updated', 'ok', (int) $ctx['user']->ID, (int) $ctx['session']['id'],
+                ['order_id' => $id, 'from' => $before, 'to' => $slug]);
+            Cache::invalidate();
+            return ApiGuard::ok(['order_id' => $id, 'status' => $slug,
+                'status_label' => wc_get_order_status_name($slug)], false);
+        });
+    }
+
+    /** @return \WP_REST_Response|\WP_Error */
+    public static function add_private_note(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $id = (int) $request->get_param('id');
+            $raw = $request->get_param('note');
+            if ($id < 1 || !is_string($raw)) {
+                return new \WP_Error('vipb_invalid_request', 'Invalid order note request.', ['status' => 400]);
+            }
+            $note = sanitize_textarea_field($raw);
+            if ($note === '' || strlen($note) > 2000) {
+                return new \WP_Error('vipb_invalid_request', 'Note must contain 1 to 2000 characters.', ['status' => 400]);
+            }
+            $order = wc_get_order($id);
+            if (!($order instanceof \WC_Order) || $order->get_type() !== 'shop_order'
+                || in_array($order->get_status(), OrdersQuery::HIDDEN_STATUSES, true)) {
+                return new \WP_Error('vipb_not_found', 'Order not found.', ['status' => 404]);
+            }
+            $order->add_order_note($note, false);
+            $ctx = Authenticator::context();
+            AuditLogger::log('order_private_note_added', 'ok', (int) $ctx['user']->ID, (int) $ctx['session']['id'],
+                ['order_id' => $id, 'length' => strlen($note)]);
+            return ApiGuard::ok(['order_id' => $id, 'note_added' => true], false);
+        });
+    }
+
     public static function show(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
