@@ -265,3 +265,19 @@ class OrderDetail {
     );
   }
 }
+
+
+/// A private (staff-only) WooCommerce order note.
+class OrderNote {
+  const OrderNote({required this.id, required this.content, required this.dateCreated, required this.addedBy});
+  final int id;
+  final String content;
+  final String? dateCreated;
+  final String addedBy;
+
+  factory OrderNote.fromJson(Map<String, dynamic> j) => OrderNote(
+    id: _i(j['id']), content: _s(j['content']),
+    dateCreated: j['date_created'] == null ? null : _s(j['date_created']),
+    addedBy: _s(j['added_by']),
+  );
+}
