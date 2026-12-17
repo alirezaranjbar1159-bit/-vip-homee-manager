@@ -105,6 +105,7 @@ class _OrderActionsState extends ConsumerState<_OrderActions> {
     setState(() => _busy = true);
     try {
       await ref.read(ordersRepositoryProvider).addPrivateNote(widget.orderId, note);
+      ref.invalidate(orderNotesProvider(widget.orderId));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('یادداشت داخلی ثبت شد.')));
     } on ApiError catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.userMessage)));
@@ -180,6 +181,8 @@ class _Content extends StatelessWidget {
         const SizedBox(height: 12),
         _OrderActions(orderId: s.id, currentStatus: s.status),
         const SizedBox(height: 12),
+        _OrderNotesSection(orderId: s.id),
+        const SizedBox(height: 12),
         _ItemsCard(order: order),
         const SizedBox(height: 12),
         _TotalsCard(order: order),
@@ -221,6 +224,43 @@ Widget _row(String label, String value, {bool bold = false, Color? color}) {
       ),
     ]),
   );
+}
+
+class _OrderNotesSection extends ConsumerWidget {
+  const _OrderNotesSection({required this.orderId});
+  final int orderId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notes = ref.watch(orderNotesProvider(orderId));
+    return GoldCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('تاریخچه یادداشت‌های داخلی', style: _title),
+        const SizedBox(height: 8),
+        notes.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (e, _) => Row(children: [
+            const Expanded(child: Text('دریافت یادداشت‌ها ناموفق بود.', style: _muted)),
+            IconButton(onPressed: () => ref.invalidate(orderNotesProvider(orderId)), icon: const Icon(Icons.refresh, color: AppColors.gold)),
+          ]),
+          data: (items) => items.isEmpty
+              ? const EmptyHint('هنوز یادداشت داخلی ثبت نشده است.')
+              : Column(children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const Divider(color: AppColors.goldBorder, height: 20),
+                    Align(alignment: Alignment.centerRight, child: Text(items[i].content, style: const TextStyle(height: 1.7))),
+                    const SizedBox(height: 5),
+                    Row(children: [
+                      Expanded(child: Text(items[i].addedBy, style: const TextStyle(color: AppColors.textMuted, fontSize: 11))),
+                      if (items[i].dateCreated != null)
+                        Text(formatJalaliDateTime(items[i].dateCreated), style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                    ]),
+                  ],
+                ]),
+        ),
+      ]),
+    );
+  }
 }
 
 class _ItemsCard extends StatelessWidget {
