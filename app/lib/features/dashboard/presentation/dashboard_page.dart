@@ -107,30 +107,35 @@ class DashboardPage extends ConsumerWidget {
             const SnackBar(content: Text('گزارش تفصیلی فروش در مرحله ۶ اضافه می‌شود.')),
           ),
         ),
+      // Product management is a first-class dashboard tile for managers.
+      if (user.isManager || user.can('products.view'))
+        _Tile(
+          icon: Icons.inventory_2_outlined,
+          label: 'مدیریت محصولات',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ProductsPage()),
+          ),
+        ),
     ];
 
     return [
       if (tiles.isNotEmpty)
-        Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(child: tiles[i]),
-          ],
-        ]),
-      // Managers always see the product entry point; sellers see it only when granted.
-      if (user.isManager || user.can('products.view')) ...[
-        const SizedBox(height: 16),
-        GoldCard(
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const CircleAvatar(backgroundColor: AppColors.surfaceHigh, child: Icon(Icons.inventory_2_outlined, color: AppColors.gold)),
-            title: const Text('مدیریت محصولات', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.goldLight)),
-            subtitle: const Text('جست‌وجو، قیمت و موجودی محصولات', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-            trailing: const Icon(Icons.chevron_left, color: AppColors.gold),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductsPage())),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final tileWidth = (constraints.maxWidth - 20) / 3;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final tile in tiles)
+                  SizedBox(
+                    width: tileWidth,
+                    child: Align(alignment: Alignment.topCenter, child: tile),
+                  ),
+              ],
+            );
+          },
         ),
-      ],
       if (d.statuses != null && d.statuses!.isNotEmpty) ...[
         const SizedBox(height: 16),
         _StatusCard(statuses: d.statuses!),
@@ -217,9 +222,9 @@ class _StagingStrip extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.value, required this.label, required this.onTap});
+  const _Tile({required this.icon, this.value, required this.label, required this.onTap});
   final IconData icon;
-  final String value;
+  final String? value;
   final String label;
   final VoidCallback onTap;
 
@@ -235,8 +240,10 @@ class _Tile extends StatelessWidget {
           child: Column(children: [
             Icon(icon, color: AppColors.gold, size: 30),
             const SizedBox(height: 10),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-            const SizedBox(height: 4),
+            if (value != null) ...[
+              FittedBox(fit: BoxFit.scaleDown, child: Text(value!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 4),
+            ],
             Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
           ]),
         ),
