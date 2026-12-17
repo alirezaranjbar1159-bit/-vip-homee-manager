@@ -86,6 +86,8 @@ class ApiError implements Exception {
         return 'تلاش‌های ناموفق زیاد بود. $minutes دقیقه‌ی دیگر دوباره امتحان کنید.';
       case 'vipb_insecure_transport':
         return 'اتصال امن (HTTPS) برقرار نیست.';
+      case 'vipb_invalid_status':
+        return 'وضعیت انتخاب‌شده معتبر نیست.';
       case 'vipb_read_only':
         return 'سرور در حالت فقط‌خواندنی است و تغییرات پذیرفته نمی‌شود.';
       case 'rest_no_route':
