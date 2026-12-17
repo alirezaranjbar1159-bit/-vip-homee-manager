@@ -130,7 +130,10 @@ namespace {
     })) === 4 && count(array_filter($storeRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 2);
-    check('no unguarded store-write route exists', $violations === 0);
+    $unguardedWrites = array_filter($storeRoutes, static function ($r) {
+        return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
+    });
+    check('no unguarded store-write route exists', count($unguardedWrites) === 0);
     check('only the two order mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
     })) === 2);
