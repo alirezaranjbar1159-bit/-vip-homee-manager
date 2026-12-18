@@ -1,11 +1,11 @@
 <?php
-namespace VipHomee\\Bridge\\Core;
+namespace VipHomee\Bridge\Core;
 
-use VipHomee\\Bridge\\Admin\\SettingsPage;
-use VipHomee\\Bridge\\Admin\\DiagnosticsPage;
-use VipHomee\\Bridge\\Audit\\AuditLogger;
-use VipHomee\\Bridge\\Auth\\SessionRepository;
-use VipHomee\\Bridge\\Rest\\Routes;
+use VipHomee\Bridge\Admin\SettingsPage;
+use VipHomee\Bridge\Admin\DiagnosticsPage;
+use VipHomee\Bridge\Audit\AuditLogger;
+use VipHomee\Bridge\Auth\SessionRepository;
+use VipHomee\Bridge\Rest\Routes;
 
 defined('ABSPATH') || exit;
 
@@ -56,7 +56,7 @@ final class Plugin
     public static function harden_headers($result, $server, $request)
     {
         $route = (string) $request->get_route();
-        if ($result instanceof \\WP_HTTP_Response && strpos($route, '/' . VIPB_REST_NAMESPACE) === 0) {
+        if ($result instanceof \WP_HTTP_Response && strpos($route, '/' . VIPB_REST_NAMESPACE) === 0) {
             $result->header('Cache-Control', 'no-store');
             $result->header('Pragma', 'no-cache');
             $result->header('X-Content-Type-Options', 'nosniff');
