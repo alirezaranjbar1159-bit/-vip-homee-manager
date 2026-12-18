@@ -235,10 +235,18 @@ class _ListFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Padding(padding: EdgeInsets.all(18),
-      child: Center(child: CircularProgressIndicator(color: AppColors.gold)));
-    if (error != null) return TextButton(onPressed: onRetry,
-      child: Text('خطا در دریافت ادامهٔ فهرست؛ تلاش دوباره: $error'));
+    if (loading) {
+      return const Padding(
+        padding: EdgeInsets.all(18),
+        child: Center(child: CircularProgressIndicator(color: AppColors.gold)),
+      );
+    }
+    if (error != null) {
+      return TextButton(
+        onPressed: onRetry,
+        child: Text('خطا در دریافت ادامهٔ فهرست؛ تلاش دوباره: $error'),
+      );
+    }
     return Padding(padding: const EdgeInsets.all(14), child: Center(
       child: Text(hasMore ? 'برای نمایش مشتریان بیشتر پایین بروید'
         : 'مجموع ${toPersianDigits(total)} مشتری',
