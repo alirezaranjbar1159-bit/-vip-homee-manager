@@ -23,7 +23,12 @@ final class OrdersController
             if (!$q['ok']) {
                 return new \WP_Error('vipb_invalid_request', $q['message'], ['status' => 400]);
             }
-            $parts = ['page' => $q['page'], 'per_page' => $q['per_page'], 'status' => $q['status']];
+            $today = isset($request->get_query_params()['today']) && $request->get_param('today') === '1';
+            if (isset($request->get_query_params()['today']) && !$today) {
+                return new \WP_Error('vipb_invalid_request', 'Invalid today filter.', ['status' => 400]);
+            }
+            $q['today'] = $today;
+            $parts = ['page' => $q['page'], 'per_page' => $q['per_page'], 'status' => $q['status'], 'today' => $today];
             $result = Cache::remember('orders', $parts, self::TTL, static function () use ($q, $statuses) {
                 return OrdersController::collect($q, $statuses);
             }, $q['refresh']);
@@ -42,7 +47,7 @@ final class OrdersController
             ? ['wc-' . $q['status']]
             : OrdersQuery::prefix(array_map('strval', array_keys($statuses)));
 
-        $res = wc_get_orders([
+        $query_args = [
             'type'     => 'shop_order',
             'status'   => $status_arg,
             'limit'    => $q['per_page'],
@@ -50,7 +55,12 @@ final class OrdersController
             'paginate' => true,
             'orderby'  => 'date',
             'order'    => 'DESC',
-        ]);
+        ];
+        if (!empty($q['today'])) {
+            $window = \VipHomee\Bridge\Woo\Periods::windows(new \DateTimeImmutable('now', wp_timezone()))['today'];
+            $query_args['date_created'] = $window['start'] . '...' . $window['end'];
+        }
+        $res = wc_get_orders($query_args);
 
         $items = [];
         foreach ($res->orders as $order) {
