@@ -1,12 +1,9 @@
 <?php
-namespace VipHomee\Bridge\Admin;
+namespace VipHomee\\Bridge\\Admin;
 
 defined('ABSPATH') || exit;
 
-/**
- * Read-only diagnostics screen. Shows only safe, allow-listed fields from API error audit rows.
- * Never renders exception messages, IP addresses, tokens, or customer data.
- */
+/** Read-only diagnostics screen. Displays only allow-listed, non-sensitive API error metadata. */
 final class DiagnosticsPage
 {
     const SLUG = 'vip-homee-bridge-diagnostics';
@@ -19,13 +16,7 @@ final class DiagnosticsPage
 
     public function menu(): void
     {
-        add_options_page(
-            'گزارش و عیب‌یابی VIP HOMEE',
-            'گزارش و عیب‌یابی VIP HOMEE',
-            'manage_options',
-            self::SLUG,
-            [$this, 'render']
-        );
+        add_options_page('گزارش و عیب‌یابی VIP HOMEE', 'گزارش و عیب‌یابی VIP HOMEE', 'manage_options', self::SLUG, [$this, 'render']);
     }
 
     public function render(): void
@@ -40,57 +31,50 @@ final class DiagnosticsPage
 
         echo '<div class="wrap" dir="rtl">';
         echo '<h1>گزارش و عیب‌یابی VIP HOMEE Bridge</h1>';
-        echo '<p>در این صفحه فقط خطاهای API نمایش داده می‌شوند. متن استثنا، نشانی IP، توکن و اطلاعات خصوصی مشتریان نمایش داده نمی‌شوند.</p>';
+        echo '<p>خطاهای پاسخ API، از جمله احراز هویت و مجوزها، نمایش داده می‌شوند. متن استثنا، IP، توکن و اطلاعات خصوصی مشتریان ذخیره یا نمایش داده نمی‌شوند.</p>';
+        echo '<p><a class="button" href="' . esc_url(add_query_arg([])) . '">تازه‌سازی گزارش</a></p>';
 
         if ($found !== $table) {
-            echo '<div class="notice notice-warning"><p>جدول گزارش افزونه پیدا نشد. یک بار افزونه را از بخش افزونه‌ها غیرفعال و دوباره فعال کنید؛ اگر مشکل باقی ماند، پیش از هر اقدامی از سایت نسخه پشتیبان بگیرید.</p></div>';
-            echo '</div>';
+            echo '<div class="notice notice-warning"><p>جدول گزارش افزونه پیدا نشد. وضعیت نصب افزونه و نسخه پشتیبان سایت را بررسی کنید.</p></div></div>';
             return;
         }
 
         $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT created_at, details FROM {$table} WHERE action = %s ORDER BY id DESC LIMIT %d",
-                'api_error',
-                self::PAGE_SIZE
-            ),
+            $wpdb->prepare("SELECT created_at, details FROM {$table} WHERE action = %s ORDER BY id DESC LIMIT %d", 'api_error', self::PAGE_SIZE),
             ARRAY_A
         );
 
         if (!$rows) {
-            echo '<div class="notice notice-success"><p>خطای ثبت‌شده‌ای برای API پیدا نشد.</p></div>';
-            echo '</div>';
+            echo '<div class="notice notice-info"><p>هنوز خطای API ثبت نشده است. پس از رخ دادن خطا، این صفحه را تازه‌سازی کنید.</p></div></div>';
             return;
         }
 
         echo '<p>آخرین ' . (int) count($rows) . ' خطای ثبت‌شده (حداکثر ' . self::PAGE_SIZE . ').</p>';
-        echo '<table class="widefat striped"><thead><tr>';
-        echo '<th>زمان</th><th>مسیر API</th><th>نوع خطا</th><th>محل وقوع</th>';
-        echo '</tr></thead><tbody>';
+        echo '<table class="widefat striped"><thead><tr><th>زمان</th><th>مسیر API</th><th>کد خطا</th><th>وضعیت HTTP</th><th>نوع</th><th>محل</th></tr></thead><tbody>';
 
         foreach ($rows as $row) {
             $details = json_decode((string) $row['details'], true);
             if (!is_array($details)) {
                 $details = [];
             }
-
-            // Strict allow-list: do not expose arbitrary audit details.
             $route = isset($details['route']) ? sanitize_text_field((string) $details['route']) : '—';
+            $code = isset($details['error_code']) ? sanitize_key((string) $details['error_code']) : '—';
+            $status = isset($details['status']) ? absint($details['status']) : '—';
             $type = isset($details['type']) ? sanitize_text_field((string) $details['type']) : '—';
             $where = isset($details['where']) ? sanitize_text_field((string) $details['where']) : '—';
             $timestamp = (int) $row['created_at'];
             $date = function_exists('wp_date') ? wp_date('Y-m-d H:i:s', $timestamp) : date_i18n('Y-m-d H:i:s', $timestamp);
 
-            echo '<tr>';
-            echo '<td>' . esc_html($date) . '</td>';
+            echo '<tr><td>' . esc_html($date) . '</td>';
             echo '<td dir="ltr">' . esc_html($route) . '</td>';
+            echo '<td dir="ltr">' . esc_html($code) . '</td>';
+            echo '<td>' . esc_html((string) $status) . '</td>';
             echo '<td dir="ltr">' . esc_html($type) . '</td>';
-            echo '<td dir="ltr">' . esc_html($where) . '</td>';
-            echo '</tr>';
+            echo '<td dir="ltr">' . esc_html($where) . '</td></tr>';
         }
 
         echo '</tbody></table>';
-        echo '<p class="description">برای بررسی خطای مدیریت مشتریان، ردیفی را پیدا کنید که مسیر آن شامل <code>/customers</code> است و مقادیر «نوع خطا» و «محل وقوع» را ارسال کنید.</p>';
+        echo '<p class="description">برای بررسی مدیریت مشتریان، ردیف‌هایی را پیدا کنید که مسیر آن‌ها شامل <code>/customers</code> است.</p>';
         echo '</div>';
     }
 }
