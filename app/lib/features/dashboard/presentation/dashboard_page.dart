@@ -17,6 +17,7 @@ import '../../orders/presentation/order_tile.dart';
 import '../../orders/presentation/orders_page.dart';
 import '../../orders/presentation/orders_providers.dart';
 import '../../products/presentation/products_page.dart';
+import '../../customers/presentation/customers_page.dart';
 import '../domain/dashboard_models.dart';
 
 class DashboardPage extends ConsumerWidget {
@@ -84,9 +85,9 @@ class DashboardPage extends ConsumerWidget {
         _Tile(
           icon: Icons.people_alt_outlined,
           value: toPersianDigits(d.customersRegistered!),
-          label: 'مشتریان ثبت‌نام‌شده',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('فهرست و مدیریت مشتریان در مرحله ۵ اضافه می‌شود.')),
+          label: 'مدیریت مشتریان',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const CustomersPage()),
           ),
         ),
       if (d.newToday != null)
