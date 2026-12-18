@@ -77,6 +77,30 @@ final class ProductsController
         });
     }
 
+    public static function update_sale_price(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            if ($product->is_type('variable')) return new \WP_Error('vipb_variable_price_unsupported', 'Edit variation prices individually.', ['status' => 400]);
+            $raw = $request->get_param('sale_price');
+            $before = (string) $product->get_sale_price();
+            if ($raw === '' || $raw === null) {
+                $sale = '';
+            } elseif (!is_scalar($raw) || !is_numeric((string) $raw) || (float) $raw < 0 ||
+                strlen((string) $raw) > 20 || (float) $raw >= (float) $product->get_regular_price()) {
+                return new \WP_Error('vipb_invalid_sale_price', 'Sale price must be lower than regular price.', ['status' => 400]);
+            } else {
+                $sale = wc_format_decimal((string) $raw);
+            }
+            $product->set_sale_price($sale);
+            $product->save();
+            self::audit('product_sale_price_updated', $product, ['from' => $before, 'to' => $sale]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($product), 'updated' => 'sale_price'], false);
+        });
+    }
+
     public static function update_stock(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
@@ -134,7 +158,9 @@ final class ProductsController
             'sale_price' => (string) $p->get_sale_price(),
             'price' => (string) $p->get_price(),
             'currency' => get_woocommerce_currency(),
-            'stock_quantity' => $p->get_stock_quantity() === null ? null : (int) $p->get_stock_quantity(),
+            'stock_quantity' => $p->get_stock_quantity() !== null
+                ? (int) $p->get_stock_quantity()
+                : (is_numeric($p->get_meta('_stock', true)) ? (int) $p->get_meta('_stock', true) : null),
             'stock_status' => sanitize_key($p->get_stock_status()),
             'manage_stock' => (bool) $p->get_manage_stock(),
             'permalink' => esc_url_raw($p->get_permalink()),
