@@ -15,9 +15,30 @@ final class ApiGuard
      */
     public static function run(\WP_REST_Request $request, callable $fn)
     {
-        if (!class_exists('WooCommerce') || !function_exists('wc_get_orders')) {
-            return new \WP_Error('vipb_woocommerce_missing', 'WooCommerce is not active on this site.', ['status' => 503]);
+        $woocommerce_class_loaded = class_exists('WooCommerce');
+        $orders_function_available = function_exists('wc_get_orders');
+
+        if (!$woocommerce_class_loaded || !$orders_function_available) {
+            // Record only safe runtime capability flags; never record customer data, IP, or tokens here.
+            AuditLogger::log(
+                'api_error',
+                'woocommerce_check',
+                null,
+                null,
+                [
+                    'route' => (string) $request->get_route(),
+                    'type' => 'woocommerce_unavailable',
+                    'where' => 'ApiGuard::run',
+                    'status' => 503,
+                    'error_code' => 'vipb_woocommerce_missing',
+                    'wc_class_loaded' => $woocommerce_class_loaded,
+                    'wc_orders_function_available' => $orders_function_available,
+                    'wc_version_defined' => defined('WC_VERSION'),
+                ]
+            );
+            return new \WP_Error('vipb_woocommerce_missing', 'WooCommerce is not available to the Bridge API runtime.', ['status' => 503]);
         }
+
         try {
             return $fn();
         } catch (\Throwable $e) {
