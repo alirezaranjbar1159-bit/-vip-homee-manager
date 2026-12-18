@@ -215,7 +215,7 @@ class _CustomerTile extends StatelessWidget {
                 style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
             ],
             const SizedBox(height: 5),
-            Text('\${toPersianDigits(customer.ordersCount)} سفارش',
+            Text('${toPersianDigits(customer.ordersCount)} سفارش',
               style: const TextStyle(color: AppColors.goldLight, fontSize: 12)),
           ])),
           const Icon(Icons.chevron_left, color: AppColors.gold),
@@ -241,7 +241,7 @@ class _ListFooter extends StatelessWidget {
       child: Text('خطا در دریافت ادامهٔ فهرست؛ تلاش دوباره: $error'));
     return Padding(padding: const EdgeInsets.all(14), child: Center(
       child: Text(hasMore ? 'برای نمایش مشتریان بیشتر پایین بروید'
-        : 'مجموع \${toPersianDigits(total)} مشتری',
+        : 'مجموع ${toPersianDigits(total)} مشتری',
         style: const TextStyle(color: AppColors.textMuted, fontSize: 12))));
   }
 }
@@ -267,8 +267,8 @@ class _CustomerDetailPageState extends ConsumerState<CustomerDetailPage> {
     setState(() { _loading = true; _error = null; });
     try {
       final responses = await Future.wait([
-        _dio.get<dynamic>('/customers/\${widget.customerId}'),
-        _dio.get<dynamic>('/customers/\${widget.customerId}/orders',
+        _dio.get<dynamic>('/customers/${widget.customerId}'),
+        _dio.get<dynamic>('/customers/${widget.customerId}/orders',
           queryParameters: const {'page': '1', 'per_page': '20'}),
       ]);
       final profileBody = responses[0].data;
@@ -313,7 +313,7 @@ class _CustomerDetailPageState extends ConsumerState<CustomerDetailPage> {
                           Row(children: [
                             const Expanded(child: Text('سوابق سفارش',
                               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
-                            Text('\${toPersianDigits(_orders.length)} مورد اخیر',
+                            Text('${toPersianDigits(_orders.length)} مورد اخیر',
                               style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                           ]),
                           const SizedBox(height: 10),
