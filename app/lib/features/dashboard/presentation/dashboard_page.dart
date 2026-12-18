@@ -95,7 +95,7 @@ class DashboardPage extends ConsumerWidget {
           value: toPersianDigits(d.newToday!),
           label: 'سفارش‌های جدید امروز',
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const OrdersListPage()),
+            MaterialPageRoute<void>(builder: (_) => const OrdersListPage(todayOnly: true)),
           ),
         ),
       if (d.sales != null)
