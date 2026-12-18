@@ -62,7 +62,7 @@ customers: { registered: int }
 خطاها: 400 `vipb_invalid_request` (refresh نامعتبر)؛ 503 `vipb_woocommerce_missing`؛ 500 `vipb_server_error`.
 
 ### GET `/orders` — مجوز `orders.view` (فقط‌خواندنی)
-پارامترها: `page` (۱..۱۰۰۰۰، پیش‌فرض ۱)، `per_page` (۱..۵۰، پیش‌فرض ۲۰)، `status` (اسلاگ مثل `processing`، با/بدون `wc-`، یا `any`)، `refresh=1`. مرتب‌سازی: جدیدترین اول. وضعیت‌های `checkout-draft/auto-draft/draft/trash` هرگز نمایش داده نمی‌شوند.
+پارامترها: `page` (۱..۱۰۰۰۰، پیش‌فرض ۱)، `per_page` (۱..۵۰، پیش‌فرض ۲۰)، `status` (اسلاگ مثل `processing`، با/بدون `wc-`، یا `any`)، `today=1` (فقط سفارش‌های ثبت‌شده از ابتدای امروز تا انتهای امروز به وقت فروشگاه)، `refresh=1`. مرتب‌سازی: جدیدترین اول. وضعیت‌های `checkout-draft/auto-draft/draft/trash` هرگز نمایش داده نمی‌شوند.
 خروجی ۲۰۰: `generated_at, items[<سفارش خلاصه>], pagination{page,per_page,total,total_pages}, statuses[{slug,label,count}]`.
 **سفارش خلاصه:** `id, number, status, status_label, date_created (ISO 8601 با اختلاف ساعت فروشگاه، یا null), total (رشته‌ی اعشاری), currency, customer_name, items_count, payment_method_title`. در لیست هیچ تلفن، ایمیل یا آدرسی نیست.
 کش سمت سرور ۲۰ ثانیه، با هدر `X-VIPB-Cache`.
@@ -90,6 +90,9 @@ customers: { registered: int }
 
 ### POST `/products/{id}/price` — مجوز `products.edit`
 ورودی: `{regular_price}` (عدد اعشاری نامنفی). قیمت عادی به‌روزرسانی می‌شود؛ اگر قیمت فروش از قیمت عادی جدید بیشتر باشد، قیمت فروش پاک می‌شود.
+
+### POST `/products/{id}/sale-price` — مجوز `products.edit`
+ورودی: `{sale_price}` (عدد نامنفی کوچک‌تر از قیمت عادی؛ رشته خالی برای حذف قیمت فروش ویژه). تغییر در لاگ ممیزی ثبت می‌شود.
 
 ### POST `/products/{id}/stock` — مجوز `products.update_stock`
 ورودی: `{stock_quantity}` (عدد صحیح نامنفی). مدیریت موجودی فعال و وضعیت موجود/ناموجود مطابق مقدار تنظیم می‌شود.
