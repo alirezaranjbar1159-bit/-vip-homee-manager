@@ -16,7 +16,7 @@ final class CustomersController
             if($search!==''){$args['search']='*'.(function_exists('mb_substr')?mb_substr($search,0,100):substr($search,0,100)).'*';$args['search_columns']=['user_login','user_email','user_nicename','display_name'];}
             $items=[]; foreach(wc_get_customers($args) as $c) if($c instanceof \WC_Customer)$items[]=self::present($c);
             $count=$args;unset($count['number'],$count['offset'],$count['orderby'],$count['order']);$count['count']=true;
-            $total=(int)count(wc_get_customers($count));
+            $total=(int)wc_get_customers($count);
             return ApiGuard::ok(['items'=>$items,'pagination'=>['page'=>$page,'per_page'=>$per,'total'=>$total,'total_pages'=>(int)ceil($total/$per)]],false);
         });
     }
