@@ -2,6 +2,7 @@
 namespace VipHomee\Bridge\Core;
 
 use VipHomee\Bridge\Admin\SettingsPage;
+use VipHomee\Bridge\Admin\DiagnosticsPage;
 use VipHomee\Bridge\Audit\AuditLogger;
 use VipHomee\Bridge\Auth\SessionRepository;
 use VipHomee\Bridge\Rest\Routes;
@@ -28,7 +29,8 @@ final class Plugin
             add_action($hook, [Cache::class, 'invalidate']);
         }
         if (is_admin()) {
-            (new SettingsPage())->hook();\n            (new DiagnosticsPage())->hook();
+            (new SettingsPage())->hook();
+            (new DiagnosticsPage())->hook();
         }
     }
 
