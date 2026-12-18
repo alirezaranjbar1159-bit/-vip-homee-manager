@@ -28,7 +28,7 @@ final class Plugin
             add_action($hook, [Cache::class, 'invalidate']);
         }
         if (is_admin()) {
-            (new SettingsPage())->hook();
+            (new SettingsPage())->hook();\n            (new DiagnosticsPage())->hook();
         }
     }
 
