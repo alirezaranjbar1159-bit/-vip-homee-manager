@@ -30,6 +30,7 @@ class OrdersListState {
     this.items = const [],
     this.statuses = const [],
     this.status,
+    this.todayOnly = false,
     this.page = 0,
     this.totalPages = 0,
     this.total = 0,
@@ -42,6 +43,7 @@ class OrdersListState {
   final List<OrderSummary> items;
   final List<StatusCount> statuses;
   final String? status; // null = all statuses
+  final bool todayOnly;
   final int page;
   final int totalPages;
   final int total;
@@ -65,6 +67,7 @@ class OrdersListState {
       items: items ?? this.items,
       statuses: statuses,
       status: status,
+      todayOnly: todayOnly,
       page: page ?? this.page,
       totalPages: totalPages ?? this.totalPages,
       total: total ?? this.total,
@@ -76,7 +79,7 @@ class OrdersListState {
   }
 }
 
-/// Key: the status the screen was opened with ('' = all).
+/// Key: status; 'today' or 'today:<status>' opens a date-limited list.
 final ordersListProvider = NotifierProvider.autoDispose.family<OrdersListController, OrdersListState, String>(OrdersListController.new);
 
 class OrdersListController extends AutoDisposeFamilyNotifier<OrdersListState, String> {
@@ -90,24 +93,27 @@ class OrdersListController extends AutoDisposeFamilyNotifier<OrdersListState, St
       _disposed = true;
       _token++;
     });
-    final status = initialStatus.isEmpty ? null : initialStatus;
-    Future.microtask(() => _loadFirst(status: status, force: false));
-    return OrdersListState(status: status);
+    final todayOnly = initialStatus == 'today' || initialStatus.startsWith('today:');
+    final rawStatus = initialStatus.startsWith('today:') ? initialStatus.substring(6) : initialStatus;
+    final status = rawStatus.isEmpty || rawStatus == 'today' ? null : rawStatus;
+    Future.microtask(() => _loadFirst(status: status, today: todayOnly, force: false));
+    return OrdersListState(status: status, todayOnly: todayOnly);
   }
 
   OrdersRepository get _repo => ref.read(ordersRepositoryProvider);
 
-  Future<void> _loadFirst({required String? status, required bool force}) async {
+  Future<void> _loadFirst({required String? status, required bool today, required bool force}) async {
     if (_disposed) return;
     final token = ++_token;
-    state = OrdersListState(statuses: state.statuses, status: status);
+    state = OrdersListState(statuses: state.statuses, status: status, todayOnly: today);
     try {
-      final page = await _repo.orders(status: status, force: force);
+      final page = await _repo.orders(status: status, today: today, force: force);
       if (token != _token) return;
       state = OrdersListState(
         items: page.items,
         statuses: page.statuses,
         status: status,
+        todayOnly: today,
         page: page.pagination.page,
         totalPages: page.pagination.totalPages,
         total: page.pagination.total,
@@ -115,14 +121,14 @@ class OrdersListController extends AutoDisposeFamilyNotifier<OrdersListState, St
       );
     } on ApiError catch (e) {
       if (token != _token) return;
-      state = OrdersListState(statuses: state.statuses, status: status, loading: false, error: e);
+      state = OrdersListState(statuses: state.statuses, status: status, todayOnly: today, loading: false, error: e);
     }
   }
 
-  Future<void> setStatus(String? status) => _loadFirst(status: status, force: false);
+  Future<void> setStatus(String? status) => _loadFirst(status: status, today: state.todayOnly, force: false);
 
   /// Pull-to-refresh / retry: bypasses the in-memory cache.
-  Future<void> refresh() => _loadFirst(status: state.status, force: true);
+  Future<void> refresh() => _loadFirst(status: state.status, today: state.todayOnly, force: true);
 
   Future<void> loadMore() async {
     final s = state;
@@ -130,7 +136,7 @@ class OrdersListController extends AutoDisposeFamilyNotifier<OrdersListState, St
     final token = _token;
     state = s.copyWith(loadingMore: true, clearLoadMoreError: true);
     try {
-      final page = await _repo.orders(page: s.page + 1, status: s.status);
+      final page = await _repo.orders(page: s.page + 1, status: s.status, today: s.todayOnly);
       if (token != _token) return;
       final known = state.items.map((e) => e.id).toSet();
       final fresh = page.items.where((e) => !known.contains(e.id)).toList();
