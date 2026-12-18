@@ -95,20 +95,28 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
   Future<void> _change(_Product product, String field) async {
     if (_busy) return;
     final isPrice = field == 'price';
-    final value = await _ask(isPrice ? 'تغییر قیمت محصول' : 'تغییر موجودی محصول',
-      isPrice ? 'قیمت عادی' : 'تعداد موجودی',
-      isPrice ? product.regularPrice : (product.stock?.toString() ?? '0'));
+    final isSalePrice = field == 'sale_price';
+    final value = await _ask(
+      isPrice ? 'تغییر قیمت عادی' : isSalePrice ? 'تغییر قیمت فروش ویژه' : 'تغییر موجودی محصول',
+      isPrice ? 'قیمت عادی' : isSalePrice ? 'قیمت فروش ویژه (خالی = حذف تخفیف)' : 'تعداد موجودی',
+      isPrice ? product.regularPrice : isSalePrice ? product.salePrice : (product.stock?.toString() ?? '0'));
     if (!mounted || value == null || value.isEmpty) return;
     if (isPrice && (double.tryParse(value) == null || double.parse(value) < 0)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت معتبر وارد کنید.')));
       return;
     }
-    if (!isPrice && (int.tryParse(value) == null || int.parse(value) < 0)) {
+    if (!isPrice && !isSalePrice && (int.tryParse(value) == null || int.parse(value) < 0)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('موجودی باید عدد صحیح و غیرمنفی باشد.')));
       return;
     }
-    await _mutate(product.id, field == 'price' ? '/price' : '/stock',
-      isPrice ? {'regular_price': value} : {'stock_quantity': int.parse(value)});
+    if (isSalePrice && value.isNotEmpty &&
+        (double.tryParse(value) == null || double.parse(value) < 0 ||
+         (product.regularPrice.isNotEmpty && double.parse(value) >= (double.tryParse(product.regularPrice) ?? 0)))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت فروش ویژه باید از قیمت عادی کمتر باشد.')));
+      return;
+    }
+    await _mutate(product.id, isPrice ? '/price' : isSalePrice ? '/sale-price' : '/stock',
+      isPrice ? {'regular_price': value} : isSalePrice ? {'sale_price': value} : {'stock_quantity': int.parse(value)});
   }
 
   Future<void> _toggleStatus(_Product product) async {
@@ -183,12 +191,18 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                             if (p.sku.isNotEmpty) Text('شناسه کالا: ${toPersianDigits(p.sku)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
                             Text('قیمت: ${p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (p.salePrice.isNotEmpty) Text('فروش ویژه: ${formatMoney(p.salePrice, p.currency)}',
+                              style: const TextStyle(color: AppColors.gold, fontSize: 12)),
                             Text('موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}  •  ${p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'}',
                               style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
                             Wrap(spacing: 8, runSpacing: 4, children: [
-                              if (canEdit && p.type != 'variable') OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'price'),
-                                icon: const Icon(Icons.price_change_outlined), label: const Text('تغییر قیمت')),
+                              if (canEdit && p.type != 'variable') ...[
+                                OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'price'),
+                                  icon: const Icon(Icons.price_change_outlined), label: const Text('قیمت عادی')),
+                                OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'sale_price'),
+                                  icon: const Icon(Icons.sell_outlined), label: const Text('قیمت فروش ویژه')),
+                              ],
                               if (canStock) OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'stock'),
                                 icon: const Icon(Icons.inventory_2_outlined), label: const Text('تغییر موجودی')),
                               if (canEdit) TextButton.icon(onPressed: _busy ? null : () => _toggleStatus(p),
