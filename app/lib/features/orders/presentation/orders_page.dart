@@ -10,10 +10,11 @@ import 'orders_providers.dart';
 
 /// Read-only order list: number, date, amount and status, filter by status, infinite scroll.
 class OrdersListPage extends ConsumerStatefulWidget {
-  const OrdersListPage({super.key, this.initialStatus});
+  const OrdersListPage({super.key, this.initialStatus, this.todayOnly = false});
 
   /// Status slug to open with (from a dashboard chip); null = all.
   final String? initialStatus;
+  final bool todayOnly;
 
   @override
   ConsumerState<OrdersListPage> createState() => _OrdersListPageState();
@@ -22,7 +23,7 @@ class OrdersListPage extends ConsumerStatefulWidget {
 class _OrdersListPageState extends ConsumerState<OrdersListPage> {
   final ScrollController _scroll = ScrollController();
 
-  String get _key => widget.initialStatus ?? '';
+  String get _key => widget.todayOnly ? (widget.initialStatus == null ? 'today' : 'today:${widget.initialStatus}') : (widget.initialStatus ?? '');
 
   @override
   void initState() {
@@ -50,7 +51,7 @@ class _OrdersListPageState extends ConsumerState<OrdersListPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('سفارش‌ها'),
+        title: Text(widget.todayOnly ? 'سفارش‌های امروز' : 'سفارش‌ها'),
         actions: [
           IconButton(
             tooltip: 'تازه‌سازی',
