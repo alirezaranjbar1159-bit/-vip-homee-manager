@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('20 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product routes)', count($reg) === 20);
+    check('23 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product + 3 customer routes)', count($reg) === 23);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -152,7 +152,14 @@ namespace {
     })) === 6);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 20);
+    })) === 23);
+    $customerRoutes = array_values(array_filter($reg, static function ($r) {
+        return strpos($r['path'], '/customers') === 0;
+    }));
+    check('three customer routes are registered', count($customerRoutes) === 3);
+    check('all customer routes are read-only GET routes', count(array_filter($customerRoutes, static function ($r) {
+        return $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 3);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];

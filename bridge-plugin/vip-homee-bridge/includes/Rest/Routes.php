@@ -40,6 +40,10 @@ final class Routes
         self::add('/products/(?P<id>\\d{1,12})/stock', 'POST', [ProductsController::class, 'update_stock'], Authenticator::guard('products.update_stock'));
         self::add('/products/(?P<id>\\d{1,12})/status', 'POST', [ProductsController::class, 'update_status'], Authenticator::guard('products.edit'));
         self::add('/orders/(?P<id>\d{1,12})', 'GET', [OrdersController::class, 'show'], Authenticator::guard('orders.view'));
+        // Stage 5: customer directory and order history are read-only.
+        self::add('/customers', 'GET', [CustomersController::class, 'index'], Authenticator::guard('customers.view'));
+        self::add('/customers/(?P<id>\\d{1,12})', 'GET', [CustomersController::class, 'show'], Authenticator::guard('customers.view'));
+        self::add('/customers/(?P<id>\\d{1,12})/orders', 'GET', [CustomersController::class, 'orders'], Authenticator::guard('customers.view'));
     }
 
     /**

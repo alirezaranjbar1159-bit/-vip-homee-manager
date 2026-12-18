@@ -120,3 +120,17 @@ customers: { registered: int }
 
 ## رویدادهای لاگ ممیزی (`wp_vipb_audit`)
 `login (ok/failed/throttled/denied)`, `refresh (ok/ok_grace/invalid/reuse/revoked/expired/denied)`, `logout`, `logout_all`, `write_blocked`, `settings_read_only`, `admin_revoke_all`, `api_error` (استثنای غیرمنتظره‌ی مسیرهای فروشگاه؛ فقط نوع و محل خطا، بدون پیام و بدون داده‌ی مشتری). رمز و توکن هرگز ثبت نمی‌شوند.
+
+
+## Stage 5 — Customers (read-only)
+
+### GET `/customers` — `customers.view`
+Parameters: `page` (1..10000), `per_page` (1..50), `search` (name, username or email). Returns customer summaries and pagination. Uses WooCommerce customer CRUD APIs; no direct SQL.
+
+### GET `/customers/{id}` — `customers.view`
+Returns customer profile and limited billing summary (phone, company, city, postcode, country). Missing IDs return `vipb_not_found`.
+
+### GET `/customers/{id}/orders` — `customers.view`
+Returns paginated customer order summaries, newest first, using `wc_get_orders()`.
+
+All Stage 5 routes are GET-only. No customer mutation routes are introduced. Optional invoice/quote support is deferred and is not required by the core app.
