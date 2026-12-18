@@ -76,8 +76,8 @@ class OrdersRepository {
     return DashboardSummary.fromJson(await _cached('/dashboard/summary', const {}, force: force));
   }
 
-  Future<OrdersPage> orders({int page = 1, int perPage = 20, String? status, bool force = false}) async {
-    final query = <String, String>{'page': '$page', 'per_page': '$perPage'};
+  Future<OrdersPage> orders({int page = 1, int perPage = 20, String? status, bool today = false, bool force = false}) async {
+    final query = <String, String>{'page': '$page', 'per_page': '$perPage', if (today) 'today': '1'};
     if (status != null && status.isNotEmpty) query['status'] = status;
     return OrdersPage.fromJson(await _cached('/orders', query, force: force));
   }
