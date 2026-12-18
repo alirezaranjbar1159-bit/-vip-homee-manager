@@ -1,5 +1,5 @@
 <?php
-namespace VipHomee\\Bridge\\Admin;
+namespace VipHomee\Bridge\Admin;
 
 defined('ABSPATH') || exit;
 
