@@ -32,6 +32,11 @@ class OrderTile extends StatelessWidget {
                 Text(order.customerName.isEmpty ? 'بدون نام مشتری' : order.customerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted)),
                 const SizedBox(height: 4),
                 Text(formatJalaliDateTime(order.dateCreated), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                if (order.orderSource == 'guest_email_match') ...[
+                  const SizedBox(height: 5),
+                  const Text('سفارش مهمان • ایمیل یکسان',
+                    style: TextStyle(color: AppColors.goldLight, fontSize: 11, fontWeight: FontWeight.w600)),
+                ],
               ]),
             ),
             const SizedBox(width: 12),
