@@ -131,6 +131,8 @@ Parameters: `page` (1..10000), `per_page` (1..50), `search` (name, username or e
 Returns customer profile and limited billing summary (phone, company, city, postcode, country). Missing IDs return `vipb_not_found`.
 
 ### GET `/customers/{id}/orders` — `customers.view`
-Returns paginated customer order summaries, newest first, using `wc_get_orders()`.
+Returns paginated customer order summaries, newest first. Includes orders linked to the registered customer ID and guest orders whose normalized billing email exactly matches the account email. Guest orders are marked `order_source: guest_email_match`; linked orders are marked `order_source: registered_account`. This is a read-only display association only: WooCommerce order ownership/customer_id is never modified. Exact email equality is rechecked after the WooCommerce query; partial matches are not included.
+
+The customer detail response includes `guest_email_orders_count`; `orders_count` includes linked orders plus exact-email guest matches. `total_spent` remains WooCommerce's registered-account total and is not silently recalculated from guest orders.
 
 All Stage 5 routes are GET-only. No customer mutation routes are introduced. Optional invoice/quote support is deferred and is not required by the core app.
