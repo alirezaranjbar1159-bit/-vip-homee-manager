@@ -23,6 +23,8 @@ final class OrderPresenter
             'customer_name'        => self::customer_name($order),
             'items_count'          => (int) $order->get_item_count(),
             'payment_method_title' => self::text($order->get_payment_method_title()),
+            // Default for ordinary order lists; customer history overrides this for matched guests.
+            'order_source'         => 'registered_account',
         ];
     }
 
