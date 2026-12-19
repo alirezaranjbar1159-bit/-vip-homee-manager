@@ -355,6 +355,7 @@ class _ProfileCard extends StatelessWidget {
     final city = (billing['city'] ?? '').toString();
     final postcode = (billing['postcode'] ?? '').toString();
     final country = (billing['country'] ?? '').toString();
+    final guestOrdersCount = (customer['guest_email_orders_count'] as num?)?.toInt() ?? 0;
 
     return GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -377,7 +378,10 @@ class _ProfileCard extends StatelessWidget {
       const Divider(height: 24, color: AppColors.goldBorder),
       _InfoRow(icon: Icons.shopping_bag_outlined, label: 'تعداد سفارش‌ها',
         value: toPersianDigits(customer['orders_count'] ?? 0)),
-      _InfoRow(icon: Icons.payments_outlined, label: 'مجموع خرید ثبت‌شده',
+      if (guestOrdersCount > 0)
+        _InfoRow(icon: Icons.person_outline, label: 'سفارش مهمان با ایمیل یکسان',
+          value: toPersianDigits(guestOrdersCount)),
+      _InfoRow(icon: Icons.payments_outlined, label: 'مجموع خرید حساب کاربری',
         value: formatAmount((customer['total_spent'] ?? '0').toString())),
     ]));
   }
