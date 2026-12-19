@@ -50,7 +50,7 @@ final class DiagnosticsPage
         }
 
         echo '<p>آخرین ' . (int) count($rows) . ' خطای ثبت‌شده (حداکثر ' . self::PAGE_SIZE . ').</p>';
-        echo '<table class="widefat striped"><thead><tr><th>زمان</th><th>مسیر API</th><th>کد خطا</th><th>وضعیت HTTP</th><th>نوع</th><th>محل</th><th>کلاس ووکامرس</th><th>تابع سفارش‌ها</th><th>تابع مشتریان</th><th>نسخه ووکامرس</th></tr></thead><tbody>';
+        echo '<table class="widefat striped"><thead><tr><th>زمان</th><th>مسیر API</th><th>کد خطا</th><th>وضعیت HTTP</th><th>نوع</th><th>محل</th><th>کلاس ووکامرس</th><th>تابع سفارش‌ها</th><th>کلاس مشتری</th><th>نسخه ووکامرس</th></tr></thead><tbody>';
 
         foreach ($rows as $row) {
             $details = json_decode((string) $row['details'], true);
@@ -64,7 +64,7 @@ final class DiagnosticsPage
             $where = isset($details['where']) ? sanitize_text_field((string) $details['where']) : '—';
             $wc_class = array_key_exists('wc_class_loaded', $details) ? ($details['wc_class_loaded'] ? 'بارگذاری شده' : 'بارگذاری نشده') : '—';
             $wc_orders = array_key_exists('wc_orders_function_available', $details) ? ($details['wc_orders_function_available'] ? 'موجود' : 'ناموجود') : '—';
-            $wc_customers = array_key_exists('wc_customers_function_available', $details) ? ($details['wc_customers_function_available'] ? 'موجود' : 'ناموجود') : '—';
+            $wc_customer = array_key_exists('wc_customer_class_available', $details) ? ($details['wc_customer_class_available'] ? 'بارگذاری شده' : 'بارگذاری نشده') : '—';
             $wc_version = array_key_exists('wc_version_defined', $details) ? ($details['wc_version_defined'] ? 'تعریف شده' : 'تعریف نشده') : '—';
             $timestamp = (int) $row['created_at'];
             $date = function_exists('wp_date') ? wp_date('Y-m-d H:i:s', $timestamp) : date_i18n('Y-m-d H:i:s', $timestamp);
@@ -77,7 +77,7 @@ final class DiagnosticsPage
             echo '<td dir="ltr">' . esc_html($where) . '</td>';
             echo '<td>' . esc_html($wc_class) . '</td>';
             echo '<td>' . esc_html($wc_orders) . '</td>';
-            echo '<td>' . esc_html($wc_customers) . '</td>';
+            echo '<td>' . esc_html($wc_customer) . '</td>';
             echo '<td>' . esc_html($wc_version) . '</td></tr>';
         }
 
