@@ -83,6 +83,7 @@ final class Plugin
                             // This avoids relying on a separate internal ApiGuard audit entry.
                             'wc_class_loaded' => $error_code === 'vipb_woocommerce_missing' ? class_exists('WooCommerce') : null,
                             'wc_orders_function_available' => $error_code === 'vipb_woocommerce_missing' ? function_exists('wc_get_orders') : null,
+                            'wc_customers_function_available' => $error_code === 'vipb_woocommerce_missing' ? function_exists('wc_get_customers') : null,
                             'wc_version_defined' => $error_code === 'vipb_woocommerce_missing' ? defined('WC_VERSION') : null,
                         ]
                     );
