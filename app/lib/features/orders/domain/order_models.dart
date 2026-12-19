@@ -30,6 +30,7 @@ class OrderSummary {
     required this.customerName,
     required this.itemsCount,
     required this.paymentMethodTitle,
+    this.orderSource = 'registered_account',
   });
 
   final int id;
@@ -42,6 +43,8 @@ class OrderSummary {
   final String customerName;
   final int itemsCount;
   final String paymentMethodTitle;
+  /// registered_account or guest_email_match (customer-history endpoint only).
+  final String orderSource;
 
   factory OrderSummary.fromJson(Map<String, dynamic> j) => OrderSummary(
         id: _i(j['id']),
@@ -54,6 +57,7 @@ class OrderSummary {
         customerName: _s(j['customer_name']),
         itemsCount: _i(j['items_count']),
         paymentMethodTitle: _s(j['payment_method_title']),
+        orderSource: _s(j['order_source']).isEmpty ? 'registered_account' : _s(j['order_source']),
       );
 }
 
