@@ -177,31 +177,6 @@ final class CustomersController
         return $merged;
     }
 
-    /** @return \WC_Order[] */
-    private static function guest_email_orders(string $email): array
-    {
-        $normalized_email = strtolower(trim(sanitize_email($email)));
-        if ($normalized_email === '') {
-            return [];
-        }
-
-        $orders = wc_get_orders([
-            'type' => 'shop_order',
-            'customer_id' => 0,
-            'billing_email' => $normalized_email,
-            'status' => array_keys(wc_get_order_statuses()),
-            'limit' => -1,
-            'orderby' => 'date',
-            'order' => 'DESC',
-        ]);
-
-        return array_values(array_filter((array) $orders, static function ($order) use ($normalized_email): bool {
-            return $order instanceof \WC_Order
-                && (int) $order->get_customer_id() === 0
-                && strtolower(trim(sanitize_email($order->get_billing_email()))) === $normalized_email;
-        }));
-    }
-
     private static function load_customer(int $customer_id): ?\WC_Customer
     {
         if ($customer_id <= 0 || !class_exists('WC_Customer') || !get_user_by('id', $customer_id)) {
