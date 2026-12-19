@@ -95,8 +95,8 @@ final class CustomersController
             $items = [];
             foreach ($page_orders as $entry) {
                 $order = $entry['order'];
-                if ($order instanceof \\WC_Order) {
-                    $summary = \\VipHomee\\Bridge\\Woo\\OrderPresenter::summary(
+                if ($order instanceof \WC_Order) {
+                    $summary = \VipHomee\Bridge\Woo\OrderPresenter::summary(
                         $order,
                         wc_get_order_status_name($order->get_status())
                     );
@@ -122,7 +122,7 @@ final class CustomersController
      * Account orders plus guest orders with an exact billing-email match.
      * Guest orders are associated for display only; WooCommerce customer_id is never changed.
      *
-     * @return array<int,array{order:\\WC_Order,source:string}>
+     * @return array<int,array{order:\WC_Order,source:string}>
      */
     private static function customer_orders(int $customer_id, string $email): array
     {
@@ -138,7 +138,7 @@ final class CustomersController
             'order' => 'DESC',
         ]);
         foreach ($account_orders as $order) {
-            if ($order instanceof \\WC_Order) {
+            if ($order instanceof \WC_Order) {
                 $merged[(int) $order->get_id()] = ['order' => $order, 'source' => 'registered_account'];
             }
         }
@@ -155,7 +155,7 @@ final class CustomersController
                 'order' => 'DESC',
             ]);
             foreach ($guest_orders as $order) {
-                if (!($order instanceof \\WC_Order) || (int) $order->get_customer_id() !== 0) {
+                if (!($order instanceof \WC_Order) || (int) $order->get_customer_id() !== 0) {
                     continue;
                 }
                 $order_email = strtolower(trim(sanitize_email($order->get_billing_email())));
@@ -177,7 +177,7 @@ final class CustomersController
         return $merged;
     }
 
-    /** @return \\WC_Order[] */
+    /** @return \WC_Order[] */
     private static function guest_email_orders(string $email): array
     {
         $normalized_email = strtolower(trim(sanitize_email($email)));
@@ -196,7 +196,7 @@ final class CustomersController
         ]);
 
         return array_values(array_filter((array) $orders, static function ($order) use ($normalized_email): bool {
-            return $order instanceof \\WC_Order
+            return $order instanceof \WC_Order
                 && (int) $order->get_customer_id() === 0
                 && strtolower(trim(sanitize_email($order->get_billing_email()))) === $normalized_email;
         }));
