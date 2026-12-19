@@ -43,6 +43,7 @@ final class CustomersController
             foreach ($query->get_results() as $customer_id) {
                 $customer = self::load_customer((int) $customer_id);
                 if ($customer instanceof \WC_Customer) {
+                    // Use the same order aggregation for list cards and detail profiles.
                     $items[] = self::present($customer);
                 }
             }
@@ -193,26 +194,27 @@ final class CustomersController
 
     private static function present(\WC_Customer $customer, bool $details = false): array
     {
+        // Calculate once in the shared presenter so list cards and detail pages cannot diverge.
+        $all_orders = self::customer_orders((int) $customer->get_id(), $customer->get_email());
+        $guest_count = 0;
+        foreach ($all_orders as $entry) {
+            if ($entry['source'] === 'guest_email_match') {
+                $guest_count++;
+            }
+        }
+
         $data = [
             'id' => (int) $customer->get_id(),
             'name' => self::clean($customer->get_first_name() . ' ' . $customer->get_last_name(), 160),
             'email' => sanitize_email($customer->get_email()),
             'username' => self::clean($customer->get_username(), 100),
             'date_registered' => $customer->get_date_created() ? $customer->get_date_created()->date('c') : null,
-            'orders_count' => (int) $customer->get_order_count(),
+            'orders_count' => count($all_orders),
+            'guest_email_orders_count' => $guest_count,
             'total_spent' => (string) $customer->get_total_spent(),
         ];
 
         if ($details) {
-            $all_orders = self::customer_orders((int) $customer->get_id(), $customer->get_email());
-            $guest_count = 0;
-            foreach ($all_orders as $entry) {
-                if ($entry['source'] === 'guest_email_match') {
-                    $guest_count++;
-                }
-            }
-            $data['orders_count'] = count($all_orders);
-            $data['guest_email_orders_count'] = $guest_count;
             $data['billing'] = [
                 'phone' => self::clean($customer->get_billing_phone(), 40),
                 'company' => self::clean($customer->get_billing_company(), 160),
