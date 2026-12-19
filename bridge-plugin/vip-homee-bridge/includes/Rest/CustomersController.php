@@ -86,24 +86,22 @@ final class CustomersController
 
             $page = max(1, min(10000, absint($request->get_param('page') ?: 1)));
             $per_page = max(1, min(self::MAX_PER_PAGE, absint($request->get_param('per_page') ?: 20)));
-            $result = wc_get_orders([
-                'type' => 'shop_order',
-                'customer_id' => $id,
-                'status' => array_keys(wc_get_order_statuses()),
-                'limit' => $per_page,
-                'page' => $page,
-                'paginate' => true,
-                'orderby' => 'date',
-                'order' => 'DESC',
-            ]);
+            // Merge account-linked orders with guest orders whose billing email exactly
+            // matches this customer's registered email. Guest orders remain unlinked in WooCommerce.
+            $all_orders = self::customer_orders($id, $customer->get_email());
+            $total = count($all_orders);
+            $page_orders = array_slice($all_orders, ($page - 1) * $per_page, $per_page);
 
             $items = [];
-            foreach ($result->orders as $order) {
-                if ($order instanceof \WC_Order) {
-                    $items[] = \VipHomee\Bridge\Woo\OrderPresenter::summary(
+            foreach ($page_orders as $entry) {
+                $order = $entry['order'];
+                if ($order instanceof \\WC_Order) {
+                    $summary = \\VipHomee\\Bridge\\Woo\\OrderPresenter::summary(
                         $order,
                         wc_get_order_status_name($order->get_status())
                     );
+                    $summary['order_source'] = $entry['source'];
+                    $items[] = $summary;
                 }
             }
 
@@ -113,11 +111,95 @@ final class CustomersController
                 'pagination' => [
                     'page' => $page,
                     'per_page' => $per_page,
-                    'total' => (int) $result->total,
-                    'total_pages' => (int) $result->max_num_pages,
+                    'total' => $total,
+                    'total_pages' => (int) ceil($total / $per_page),
                 ],
             ], false);
         });
+    }
+
+    /**
+     * Account orders plus guest orders with an exact billing-email match.
+     * Guest orders are associated for display only; WooCommerce customer_id is never changed.
+     *
+     * @return array<int,array{order:\\WC_Order,source:string}>
+     */
+    private static function customer_orders(int $customer_id, string $email): array
+    {
+        $statuses = array_keys(wc_get_order_statuses());
+        $merged = [];
+
+        $account_orders = wc_get_orders([
+            'type' => 'shop_order',
+            'customer_id' => $customer_id,
+            'status' => $statuses,
+            'limit' => -1,
+            'orderby' => 'date',
+            'order' => 'DESC',
+        ]);
+        foreach ($account_orders as $order) {
+            if ($order instanceof \\WC_Order) {
+                $merged[(int) $order->get_id()] = ['order' => $order, 'source' => 'registered_account'];
+            }
+        }
+
+        $normalized_email = strtolower(trim(sanitize_email($email)));
+        if ($normalized_email !== '') {
+            $guest_orders = wc_get_orders([
+                'type' => 'shop_order',
+                'customer_id' => 0,
+                'billing_email' => $normalized_email,
+                'status' => $statuses,
+                'limit' => -1,
+                'orderby' => 'date',
+                'order' => 'DESC',
+            ]);
+            foreach ($guest_orders as $order) {
+                if (!($order instanceof \\WC_Order) || (int) $order->get_customer_id() !== 0) {
+                    continue;
+                }
+                $order_email = strtolower(trim(sanitize_email($order->get_billing_email())));
+                if ($order_email === $normalized_email) {
+                    $merged[(int) $order->get_id()] = ['order' => $order, 'source' => 'guest_email_match'];
+                }
+            }
+        }
+
+        $merged = array_values($merged);
+        usort($merged, static function (array $a, array $b): int {
+            $date_a = $a['order']->get_date_created();
+            $date_b = $b['order']->get_date_created();
+            $time_a = $date_a ? $date_a->getTimestamp() : 0;
+            $time_b = $date_b ? $date_b->getTimestamp() : 0;
+            return $time_b <=> $time_a;
+        });
+
+        return $merged;
+    }
+
+    /** @return \\WC_Order[] */
+    private static function guest_email_orders(string $email): array
+    {
+        $normalized_email = strtolower(trim(sanitize_email($email)));
+        if ($normalized_email === '') {
+            return [];
+        }
+
+        $orders = wc_get_orders([
+            'type' => 'shop_order',
+            'customer_id' => 0,
+            'billing_email' => $normalized_email,
+            'status' => array_keys(wc_get_order_statuses()),
+            'limit' => -1,
+            'orderby' => 'date',
+            'order' => 'DESC',
+        ]);
+
+        return array_values(array_filter((array) $orders, static function ($order) use ($normalized_email): bool {
+            return $order instanceof \\WC_Order
+                && (int) $order->get_customer_id() === 0
+                && strtolower(trim(sanitize_email($order->get_billing_email()))) === $normalized_email;
+        }));
     }
 
     private static function load_customer(int $customer_id): ?\WC_Customer
@@ -147,6 +229,9 @@ final class CustomersController
         ];
 
         if ($details) {
+            $guest_orders = self::guest_email_orders($customer->get_email());
+            $data['guest_email_orders_count'] = count($guest_orders);
+            $data['orders_count'] += count($guest_orders);
             $data['billing'] = [
                 'phone' => self::clean($customer->get_billing_phone(), 40),
                 'company' => self::clean($customer->get_billing_company(), 160),
