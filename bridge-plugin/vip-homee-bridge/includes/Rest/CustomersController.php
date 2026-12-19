@@ -229,9 +229,15 @@ final class CustomersController
         ];
 
         if ($details) {
-            $guest_orders = self::guest_email_orders($customer->get_email());
-            $data['guest_email_orders_count'] = count($guest_orders);
-            $data['orders_count'] += count($guest_orders);
+            $all_orders = self::customer_orders((int) $customer->get_id(), $customer->get_email());
+            $guest_count = 0;
+            foreach ($all_orders as $entry) {
+                if ($entry['source'] === 'guest_email_match') {
+                    $guest_count++;
+                }
+            }
+            $data['orders_count'] = count($all_orders);
+            $data['guest_email_orders_count'] = $guest_count;
             $data['billing'] = [
                 'phone' => self::clean($customer->get_billing_phone(), 40),
                 'company' => self::clean($customer->get_billing_company(), 160),
