@@ -168,7 +168,7 @@ final class InPersonSalesController
                 } elseif ($methodId !== '' && isset($gateways[$methodId]) && $gateways[$methodId]->enabled === 'yes') {
                     $order->set_payment_method($gateways[$methodId]);
                 } else {
-                    throw new \\InvalidArgumentException('Choose a valid payment method.');
+                    throw new \InvalidArgumentException('Choose a valid payment method.');
                 }
                 $order->set_created_via('vip-homee-manager');
                 $order->update_meta_data('_vipb_sale_channel', $channel);
