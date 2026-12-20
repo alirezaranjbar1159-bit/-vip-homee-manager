@@ -109,7 +109,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
     }
   }
 
-  _SaleProduct? _product(int id) => _cartProducts[id] ?? _products.where((p) => p.id == id).firstOrNull;
+  _SaleProduct? _product(int id) {\n    if (_cartProducts[id] != null) return _cartProducts[id];\n    for (final p in _products) { if (p.id == id) return p; }\n    return null;\n  }
 
   void _add(_SaleProduct p) {
     final next = (_cart[p.id] ?? 0) + 1;
