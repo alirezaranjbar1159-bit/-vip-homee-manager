@@ -209,7 +209,6 @@ final class CustomersController
     {
         $args['limit'] = 1;
         $args['paginate'] = true;
-        $args['return'] = 'ids';
         $result = wc_get_orders($args);
         return is_object($result) && isset($result->total) ? max(0, (int) $result->total) : 0;
     }
