@@ -114,7 +114,7 @@ customers: { registered: int }
 
 ## نقش‌ها و مجوزها
 - `administrator` و `vipb_manager` → مدیر (همه‌ی مجوزها).
-- `vipb_seller` → فروشنده (پیش‌فرض: `dashboard.view, orders.view, orders.update_status, orders.add_note, products.view, products.update_stock, customers.view, notifications.view`).
+- `vipb_seller` → فروشنده (پیش‌فرض: `dashboard.view, orders.view, orders.update_status, orders.add_note, orders.create_in_person, products.view, products.update_stock, customers.view, notifications.view` (مجوز ثبت فروش حضوری به‌صورت پیش‌فرض خاموش است و مدیر آن را جداگانه فعال می‌کند)).
 - **`shop_manager` ووکامرس خودکار دسترسی ندارد** (۴۰۳ `vipb_no_app_access`) مگر نقش `vipb_manager` یا `vipb_seller` هم به او داده شود.
 - نام مجوزها: `dashboard.view, dashboard.financials, orders.view, orders.edit, orders.update_status, orders.add_note, products.view, products.edit, products.update_stock, customers.view, invoices.view, invoices.manage, reports.view, notifications.view, users.manage, settings.manage`.
 
@@ -122,15 +122,26 @@ customers: { registered: int }
 `login (ok/failed/throttled/denied)`, `refresh (ok/ok_grace/invalid/reuse/revoked/expired/denied)`, `logout`, `logout_all`, `write_blocked`, `settings_read_only`, `admin_revoke_all`, `api_error` (استثنای غیرمنتظره‌ی مسیرهای فروشگاه؛ فقط نوع و محل خطا، بدون پیام و بدون داده‌ی مشتری). رمز و توکن هرگز ثبت نمی‌شوند.
 
 
-## Stage 5 — Customers (read-only)
+## Stage 5 — فروش حضوری و تلفنی
 
-### GET `/customers` — `customers.view`
-Parameters: `page` (1..10000), `per_page` (1..50), `search` (name, username or email). Returns customer summaries and pagination. Uses WooCommerce customer CRUD APIs; no direct SQL.
+### GET `/sales/payment-methods` — مجوز `orders.create_in_person`
+روش پرداخت حضوری (نقدی/کارت‌خوان) به‌همراه درگاه‌های فعال ووکامرس را برمی‌گرداند.
 
-### GET `/customers/{id}` — `customers.view`
-Returns customer profile and limited billing summary (phone, company, city, postcode, country). Missing IDs return `vipb_not_found`.
+### POST `/sales/in-person` — مجوز `orders.create_in_person`
+ورودی JSON:
+`channel` یکی از `in_store` یا `phone`؛
+`items` شامل ۱ تا ۵۰ ردیف یکتای `{product_id, quantity}`؛
+`discount` مبلغ تخفیف به واحد پول فروشگاه؛
+`payment_method` شناسه‌ی یکی از روش‌های برگشتی؛
+`paid` وضعیت دریافت وجه؛
+اطلاعات اختیاری مشتری: `first_name, last_name, phone`؛
+اطلاعات اختیاری ارسال: `address_1, city, postcode, country`.
 
-### GET `/customers/{id}/orders` — `customers.view`
-Returns paginated customer order summaries, newest first, using `wc_get_orders()`.
+محصول باید قابل‌خرید، موجود و دارای نوع پشتیبانی‌شده باشد. محصولات والد متغیر، گروهی و خارجی در نسخه‌ی نخست پذیرفته نمی‌شوند؛ برای محصولات متغیر باید variation مشخص انتخاب شود. موجودی پیش از ساخت سفارش بررسی می‌شود. سفارش بومی ووکامرس ساخته می‌شود و کاهش/بازگشت موجودی به چرخه‌ی وضعیت سفارش ووکامرس سپرده شده است: فروش پرداخت‌شده تکمیل پرداخت می‌شود و فروش پرداخت‌نشده در وضعیت «در انتظار بررسی» (on-hold) قرار می‌گیرد؛ لغو سفارش از مسیر استاندارد ووکامرس موجودی را بازمی‌گرداند. سفارش دارای کانال فروش و شناسه‌ی فروشنده است و رویداد ممیزی ثبت می‌شود.
 
-All Stage 5 routes are GET-only. No customer mutation routes are introduced. Optional invoice/quote support is deferred and is not required by the core app.
+تمام مسیرهای نوشتنی زیر ReadOnlyGuard هستند؛ پیش از استفاده‌ی واقعی باید قفل فقط‌خواندنی Bridge توسط مدیر به‌صورت آگاهانه غیرفعال شود. مجوز `orders.create_in_person` برای مدیر فعال است؛ برای هر فروشنده مدیر باید آن را جداگانه در تنظیمات مجوزها فعال کند.
+
+**محدودیت‌های باقی‌مانده:** فاکتور PDF/چاپی، اتصال سفارش مهمان به پرونده‌ی واحد مشتری با شماره تلفن، و اعمال پاداش خرید پنجم هنوز پیاده‌سازی نشده‌اند. مقدار و قواعد پاداش باید پیش از فعال‌سازی توسط مدیر تنظیم شوند؛ هیچ درصد تخفیف فرضی در کد ثابت نشده است.
+
+### مدیریت مستقل مشتریان
+فهرست و صفحه‌ی مستقل مدیریت مشتریان در این نسخه حذف شده است. مجوز `customers.view` حفظ شده، چون کنترل نمایش شماره تماس، ایمیل و نشانی صورتحساب در جزئیات سفارش به آن وابسته است.
