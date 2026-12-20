@@ -1,6 +1,8 @@
 <?php
 namespace VipHomee\Bridge\Rest;
 
+use VipHomee\Bridge\Woo\OrdersQuery;
+
 defined('ABSPATH') || exit;
 
 /** Stage 5 read-only customer directory and customer order history. */
@@ -19,8 +21,6 @@ final class CustomersController
             $per_page = max(1, min(self::MAX_PER_PAGE, absint($request->get_param('per_page') ?: 20)));
             $search = sanitize_text_field((string) $request->get_param('search'));
 
-            // Use WordPress' supported user query API. WooCommerce customers are users
-            // with the customer role; each result is hydrated through WC_Customer.
             $args = [
                 'role' => 'customer',
                 'number' => $per_page,
@@ -39,17 +39,14 @@ final class CustomersController
 
             $query = new \WP_User_Query($args);
             $items = [];
-
             foreach ($query->get_results() as $customer_id) {
                 $customer = self::load_customer((int) $customer_id);
                 if ($customer instanceof \WC_Customer) {
-                    // Use the same order aggregation for list cards and detail profiles.
                     $items[] = self::present($customer);
                 }
             }
 
             $total = (int) $query->total_users;
-
             return ApiGuard::ok([
                 'items' => $items,
                 'pagination' => [
@@ -66,11 +63,9 @@ final class CustomersController
     {
         return ApiGuard::run($request, static function () use ($request) {
             $customer = self::load_customer(absint($request->get_param('id')));
-
             if (!$customer instanceof \WC_Customer) {
                 return new \WP_Error('vipb_not_found', 'Customer not found.', ['status' => 404]);
             }
-
             return ApiGuard::ok(['customer' => self::present($customer, true)], false);
         });
     }
@@ -80,21 +75,16 @@ final class CustomersController
         return ApiGuard::run($request, static function () use ($request) {
             $id = absint($request->get_param('id'));
             $customer = self::load_customer($id);
-
             if (!$customer instanceof \WC_Customer) {
                 return new \WP_Error('vipb_not_found', 'Customer not found.', ['status' => 404]);
             }
 
             $page = max(1, min(10000, absint($request->get_param('page') ?: 1)));
             $per_page = max(1, min(self::MAX_PER_PAGE, absint($request->get_param('per_page') ?: 20)));
-            // Merge account-linked orders with guest orders whose billing email exactly
-            // matches this customer's registered email. Guest orders remain unlinked in WooCommerce.
-            $all_orders = self::customer_orders($id, $customer->get_email());
-            $total = count($all_orders);
-            $page_orders = array_slice($all_orders, ($page - 1) * $per_page, $per_page);
+            $result = self::customer_orders_page($id, $customer->get_email(), $page, $per_page);
 
             $items = [];
-            foreach ($page_orders as $entry) {
+            foreach ($result['items'] as $entry) {
                 $order = $entry['order'];
                 if ($order instanceof \WC_Order) {
                     $summary = \VipHomee\Bridge\Woo\OrderPresenter::summary(
@@ -112,55 +102,78 @@ final class CustomersController
                 'pagination' => [
                     'page' => $page,
                     'per_page' => $per_page,
-                    'total' => $total,
-                    'total_pages' => (int) ceil($total / $per_page),
+                    'total' => $result['total'],
+                    'total_pages' => (int) ceil($result['total'] / $per_page),
                 ],
             ], false);
         });
     }
 
     /**
-     * Account orders plus guest orders with an exact billing-email match.
-     * Guest orders are associated for display only; WooCommerce customer_id is never changed.
+     * Count account and matching guest orders without hydrating every order object.
+     * The two groups are disjoint because guest orders must have customer_id = 0.
      *
-     * @return array<int,array{order:\WC_Order,source:string}>
+     * @return array{account:int,guest:int,total:int}
      */
-    private static function customer_orders(int $customer_id, string $email): array
+    private static function customer_order_counts(int $customer_id, string $email): array
     {
-        $statuses = array_keys(wc_get_order_statuses());
+        $base = self::base_order_query();
+        $account_args = $base + ['customer_id' => $customer_id];
+        $account = self::count_orders($account_args);
+
+        $normalized_email = self::normalize_email($email);
+        $guest = 0;
+        if ($normalized_email !== '') {
+            $guest_args = $base + ['customer_id' => 0, 'billing_email' => $normalized_email];
+            $guest = self::count_orders($guest_args);
+        }
+
+        return ['account' => $account, 'guest' => $guest, 'total' => $account + $guest];
+    }
+
+    /**
+     * Return only the requested history page. Each source is independently ordered
+     * and limited to the first offset + page-size records, then the two short lists
+     * are merged in PHP. This avoids limit=-1 and keeps HPOS/legacy access on WC APIs.
+     *
+     * @return array{items:array<int,array{order:\WC_Order,source:string}>,total:int}
+     */
+    private static function customer_orders_page(int $customer_id, string $email, int $page, int $per_page): array
+    {
+        $counts = self::customer_order_counts($customer_id, $email);
+        $offset = ($page - 1) * $per_page;
+        $window = $offset + $per_page;
+        $base = self::base_order_query();
         $merged = [];
 
-        $account_orders = wc_get_orders([
-            'type' => 'shop_order',
+        $account_args = $base + [
             'customer_id' => $customer_id,
-            'status' => $statuses,
-            'limit' => -1,
+            'limit' => $window,
             'orderby' => 'date',
             'order' => 'DESC',
-        ]);
-        foreach ($account_orders as $order) {
+        ];
+        $account_orders = wc_get_orders($account_args);
+        foreach ((array) $account_orders as $order) {
             if ($order instanceof \WC_Order) {
                 $merged[(int) $order->get_id()] = ['order' => $order, 'source' => 'registered_account'];
             }
         }
 
-        $normalized_email = strtolower(trim(sanitize_email($email)));
+        $normalized_email = self::normalize_email($email);
         if ($normalized_email !== '') {
-            $guest_orders = wc_get_orders([
-                'type' => 'shop_order',
+            $guest_args = $base + [
                 'customer_id' => 0,
                 'billing_email' => $normalized_email,
-                'status' => $statuses,
-                'limit' => -1,
+                'limit' => $window,
                 'orderby' => 'date',
                 'order' => 'DESC',
-            ]);
-            foreach ($guest_orders as $order) {
+            ];
+            $guest_orders = wc_get_orders($guest_args);
+            foreach ((array) $guest_orders as $order) {
                 if (!($order instanceof \WC_Order) || (int) $order->get_customer_id() !== 0) {
                     continue;
                 }
-                $order_email = strtolower(trim(sanitize_email($order->get_billing_email())));
-                if ($order_email === $normalized_email) {
+                if (self::normalize_email($order->get_billing_email()) === $normalized_email) {
                     $merged[(int) $order->get_id()] = ['order' => $order, 'source' => 'guest_email_match'];
                 }
             }
@@ -172,10 +185,38 @@ final class CustomersController
             $date_b = $b['order']->get_date_created();
             $time_a = $date_a ? $date_a->getTimestamp() : 0;
             $time_b = $date_b ? $date_b->getTimestamp() : 0;
-            return $time_b <=> $time_a;
+            if ($time_a !== $time_b) {
+                return $time_b <=> $time_a;
+            }
+            return (int) $b['order']->get_id() <=> (int) $a['order']->get_id();
         });
 
-        return $merged;
+        return ['items' => array_slice($merged, $offset, $per_page), 'total' => $counts['total']];
+    }
+
+    /** Shared visible-status query for both counts and history. */
+    private static function base_order_query(): array
+    {
+        $visible = OrdersQuery::visible_statuses(wc_get_order_statuses());
+        return [
+            'type' => 'shop_order',
+            'status' => OrdersQuery::prefix(array_map('strval', array_keys($visible))),
+        ];
+    }
+
+    /** Use WooCommerce pagination metadata for a count-only query. */
+    private static function count_orders(array $args): int
+    {
+        $args['limit'] = 1;
+        $args['paginate'] = true;
+        $args['return'] = 'ids';
+        $result = wc_get_orders($args);
+        return is_object($result) && isset($result->total) ? max(0, (int) $result->total) : 0;
+    }
+
+    private static function normalize_email($email): string
+    {
+        return strtolower(trim(sanitize_email((string) $email)));
     }
 
     private static function load_customer(int $customer_id): ?\WC_Customer
@@ -183,7 +224,6 @@ final class CustomersController
         if ($customer_id <= 0 || !class_exists('WC_Customer') || !get_user_by('id', $customer_id)) {
             return null;
         }
-
         try {
             $customer = new \WC_Customer($customer_id);
             return $customer->get_id() > 0 ? $customer : null;
@@ -194,23 +234,15 @@ final class CustomersController
 
     private static function present(\WC_Customer $customer, bool $details = false): array
     {
-        // Calculate once in the shared presenter so list cards and detail pages cannot diverge.
-        $all_orders = self::customer_orders((int) $customer->get_id(), $customer->get_email());
-        $guest_count = 0;
-        foreach ($all_orders as $entry) {
-            if ($entry['source'] === 'guest_email_match') {
-                $guest_count++;
-            }
-        }
-
+        $counts = self::customer_order_counts((int) $customer->get_id(), $customer->get_email());
         $data = [
             'id' => (int) $customer->get_id(),
             'name' => self::clean($customer->get_first_name() . ' ' . $customer->get_last_name(), 160),
             'email' => sanitize_email($customer->get_email()),
             'username' => self::clean($customer->get_username(), 100),
             'date_registered' => $customer->get_date_created() ? $customer->get_date_created()->date('c') : null,
-            'orders_count' => count($all_orders),
-            'guest_email_orders_count' => $guest_count,
+            'orders_count' => $counts['total'],
+            'guest_email_orders_count' => $counts['guest'],
             'total_spent' => (string) $customer->get_total_spent(),
         ];
 
@@ -223,7 +255,6 @@ final class CustomersController
                 'country' => self::clean($customer->get_billing_country(), 2),
             ];
         }
-
         return $data;
     }
 
