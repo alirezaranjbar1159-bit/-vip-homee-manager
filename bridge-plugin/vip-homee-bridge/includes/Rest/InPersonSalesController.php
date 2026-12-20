@@ -49,6 +49,37 @@ final class InPersonSalesController
                 return new \WP_Error('vipb_invalid_sale_items', 'A sale must contain 1 to 50 product lines.', ['status' => 400]);
             }
 
+            // Validate and reserve a one-time coupon before creating the order.
+            $coupon = null;
+            $couponId = 0;
+            $couponLock = '';
+            $couponCode = isset($body['coupon_code']) ? wc_format_coupon_code((string) $body['coupon_code']) : '';
+            if ($couponCode !== '') {
+                if (!function_exists('wc_get_coupon_id_by_code')) {
+                    return new \WP_Error('vipb_coupon_unavailable', 'Coupon validation is unavailable.', ['status' => 503]);
+                }
+                $couponId = (int) wc_get_coupon_id_by_code($couponCode);
+                if ($couponId < 1) {
+                    return new \WP_Error('vipb_coupon_invalid', 'کد تخفیف معتبر نیست.', ['status' => 400]);
+                }
+                $coupon = new \WC_Coupon($couponId);
+                if (!$coupon->get_id() || $coupon->get_status() !== 'publish'
+                    || (int) $coupon->get_usage_count() > 0
+                    || get_post_meta($couponId, '_vipb_single_use_order_id', true) !== '') {
+                    return new \WP_Error('vipb_coupon_used', 'این کد تخفیف قبلاً استفاده شده یا قابل استفاده نیست.', ['status' => 409]);
+                }
+                $couponLock = 'vipb_coupon_lock_' . $couponId;
+                if (!add_option($couponLock, (string) time(), '', 'no')) {
+                    $existingLock = (int) get_option($couponLock, 0);
+                    if ($existingLock > 0 && time() - $existingLock > 600) {
+                        delete_option($couponLock);
+                    }
+                    if (!add_option($couponLock, (string) time(), '', 'no')) {
+                        return new \WP_Error('vipb_coupon_busy', 'این کد در حال بررسی است؛ دوباره تلاش کنید.', ['status' => 409]);
+                    }
+                }
+            }
+
             $order = wc_create_order(['customer_id' => 0]);
             if (is_wp_error($order) || !($order instanceof \WC_Order)) {
                 return new \WP_Error('vipb_sale_create_failed', 'Could not create the sale.', ['status' => 500]);
@@ -104,6 +135,10 @@ final class InPersonSalesController
                     $order->set_address($billing, 'shipping');
                 }
 
+                if ($coupon instanceof \WC_Coupon && !$order->apply_coupon($coupon)) {
+                    throw new \DomainException('کد تخفیف برای این سبد خرید قابل استفاده نیست.');
+                }
+
                 $order->calculate_totals(false);
                 $subtotal = (float) $order->get_subtotal();
                 $rawDiscount = $body['discount'] ?? '0';
@@ -157,6 +192,10 @@ final class InPersonSalesController
                     'order_id' => (int) $order->get_id(), 'channel' => $channel,
                     'item_count' => count($rows), 'paid' => $paid,
                 ]);
+                if ($couponId > 0) {
+                    update_post_meta($couponId, '_vipb_single_use_order_id', (int) $order->get_id());
+                    delete_option($couponLock);
+                }
                 Cache::invalidate();
                 return ApiGuard::ok([
                     'order_id' => (int) $order->get_id(),
@@ -167,6 +206,9 @@ final class InPersonSalesController
                     'paid' => (bool) $order->is_paid(),
                 ], false);
             } catch (\Throwable $e) {
+                if ($couponLock !== '') {
+                    delete_option($couponLock);
+                }
                 if ($order instanceof \WC_Order && $order->get_stock_reduced()) {
                     // Keep an auditable cancelled order and let WooCommerce restore its stock.
                     $order->update_status('cancelled', 'ثبت فروش ناموفق بود؛ موجودی توسط ووکامرس بازگردانده شد.');
