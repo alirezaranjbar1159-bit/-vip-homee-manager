@@ -82,6 +82,9 @@ final class InPersonSalesController
 
             $order = wc_create_order(['customer_id' => 0]);
             if (is_wp_error($order) || !($order instanceof \WC_Order)) {
+                if ($couponLock !== '') {
+                    delete_option($couponLock);
+                }
                 return new \WP_Error('vipb_sale_create_failed', 'Could not create the sale.', ['status' => 500]);
             }
 
