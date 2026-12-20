@@ -7,9 +7,18 @@ on:
         description: "staging or production"
         required: true
         default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
       base_url:
-        description: "Site URL, https only (e.g. https://staging.example.com)"
+        description: "Site URL, HTTPS only (e.g. https://staging.example.com)"
         required: true
+        type: string
+
+# The build only needs to read the repository. Do not grant write access to GITHUB_TOKEN.
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -35,10 +44,9 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          # Pinned to the 3.50 line on purpose: an unpinned "stable" silently moved the project
-          # to 3.50 (Material/Cupertino deprecation). Bump deliberately, not by surprise.
+          # Pinned to the 3.50 line on purpose: bump deliberately, not by surprise.
           flutter-version: "3.50.x"
-      - name: Toolchain versions (recorded in the log artifact)
+      - name: Toolchain versions
         run: |
           set -o pipefail
           { flutter --version; dart --version; } 2>&1 | tee toolchain-versions.log
@@ -50,14 +58,32 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+      - name: Validate build inputs
+        env:
+          APP_ENV: ${{ inputs.env }}
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          set -euo pipefail
+          case "$APP_ENV" in
+            staging|production) ;;
+            *) echo "Invalid env; use staging or production." >&2; exit 1 ;;
+          esac
+          if [[ ! "$BASE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$ ]]; then
+            echo "base_url must be a valid HTTPS URL without whitespace." >&2
+            exit 1
+          fi
       - name: Build APK
         working-directory: app
+        env:
+          APP_ENV: ${{ inputs.env }}
+          BASE_URL: ${{ inputs.base_url }}
         run: |
+          set -euo pipefail
           flutter build apk --release --split-per-abi \
-            --dart-define=VIPB_ENV=${{ github.event.inputs.env }} \
-            --dart-define=VIPB_BASE_URL=${{ github.event.inputs.base_url }}
+            --dart-define="VIPB_ENV=$APP_ENV" \
+            --dart-define="VIPB_BASE_URL=$BASE_URL"
       - uses: actions/upload-artifact@v4
         with:
-          name: vip-homee-manager-${{ github.event.inputs.env }}-apk-per-abi
+          name: vip-homee-manager-${{ inputs.env }}-apk-per-abi
           path: app/build/app/outputs/flutter-apk/*-release.apk
           if-no-files-found: error
