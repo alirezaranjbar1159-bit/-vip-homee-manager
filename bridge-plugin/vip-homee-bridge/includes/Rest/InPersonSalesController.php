@@ -4,6 +4,7 @@ namespace VipHomee\\Bridge\\Rest;
 use VipHomee\\Bridge\\Auth\\Authenticator;
 use VipHomee\\Bridge\\Audit\\AuditLogger;
 use VipHomee\\Bridge\\Core\\Cache;
+use VipHomee\\Bridge\\Woo\\OrderPresenter;
 
 defined('ABSPATH') || exit;
 
@@ -162,7 +163,12 @@ final class InPersonSalesController
                     'paid' => (bool) $order->is_paid(),
                 ], false);
             } catch (\\Throwable $e) {
-                $order->delete(true);
+                if ($order instanceof \\WC_Order && $order->get_stock_reduced()) {
+                    // Keep an auditable cancelled order and let WooCommerce restore its stock.
+                    $order->update_status('cancelled', 'ثبت فروش ناموفق بود؛ موجودی توسط ووکامرس بازگردانده شد.');
+                } elseif ($order instanceof \\WC_Order) {
+                    $order->delete(true);
+                }
                 if ($e instanceof \\DomainException) {
                     return new \\WP_Error('vipb_sale_stock_or_product', $e->getMessage(), ['status' => 409]);
                 }
