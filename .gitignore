@@ -1,0 +1,52 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+local.properties
+wp-config.php
+
+# Local backups and diagnostic output
+*.bak
+*.backup
+*.old
+*.log
+original-backup/
+backups/
+backup/
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+build/
+coverage/
+
+# Android / Gradle
+.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/app/*.jks
+**/android/app/*.keystore
+**/android/app/*.pem
+*.iml
+
+# IDE / operating system
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Generated distributables
+*.apk
+*.aab
+*.ipa
+*.zip
