@@ -86,10 +86,19 @@ final class SessionRepository
         $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET revoked_at = %d WHERE id = %d AND revoked_at IS NULL', $now, $id));
     }
 
-    public static function revoke_all_for_user(int $user_id, int $now): int
+    /**
+     * @return int|null Number of revoked sessions, or null on database failure.
+     */
+    public static function revoke_all_for_user(int $user_id, int $now): ?int
     {
         global $wpdb;
-        return (int) $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET revoked_at = %d WHERE user_id = %d AND revoked_at IS NULL', $now, $user_id));
+        $result = $wpdb->query($wpdb->prepare(
+            'UPDATE ' . self::table() . ' SET revoked_at = %d WHERE user_id = %d AND revoked_at IS NULL',
+            $now,
+            $user_id
+        ));
+
+        return $result === false ? null : (int) $result;
     }
 
     /** Emergency: ends every app session of every user. @return int number of sessions revoked */

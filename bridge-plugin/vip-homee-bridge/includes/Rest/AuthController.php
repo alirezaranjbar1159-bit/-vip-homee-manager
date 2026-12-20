@@ -155,7 +155,30 @@ final class AuthController
     {
         $ctx = Authenticator::context();
         $count = SessionRepository::revoke_all_for_user((int) $ctx['user']->ID, time());
-        AuditLogger::log('logout_all', 'ok', (int) $ctx['user']->ID, (int) $ctx['session']['id'], ['sessions' => $count]);
+
+        if ($count === null) {
+            AuditLogger::log(
+                'logout_all',
+                'database_error',
+                (int) $ctx['user']->ID,
+                (int) $ctx['session']['id']
+            );
+
+            return new \WP_Error(
+                'vipb_logout_all_failed',
+                'لغو نشست‌ها انجام نشد. لطفاً دوباره تلاش کنید.',
+                ['status' => 500]
+            );
+        }
+
+        AuditLogger::log(
+            'logout_all',
+            'ok',
+            (int) $ctx['user']->ID,
+            (int) $ctx['session']['id'],
+            ['sessions' => $count]
+        );
+
         return new \WP_REST_Response(['ok' => true, 'revoked' => $count], 200);
     }
 
