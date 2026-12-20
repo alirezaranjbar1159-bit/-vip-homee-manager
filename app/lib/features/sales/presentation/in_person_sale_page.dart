@@ -53,6 +53,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   final _city = TextEditingController();
   final _postcode = TextEditingController();
   final _discount = TextEditingController(text: '0');
+  final _coupon = TextEditingController();
   List<_SaleProduct> _products = [];
   List<_PaymentMethod> _payments = [];
   final Map<int, int> _cart = {};
@@ -75,7 +76,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   @override
   void dispose() {
     _search.dispose(); _firstName.dispose(); _lastName.dispose(); _phone.dispose();
-    _address.dispose(); _city.dispose(); _postcode.dispose(); _discount.dispose();
+    _address.dispose(); _city.dispose(); _postcode.dispose(); _discount.dispose(); _coupon.dispose();
     super.dispose();
   }
 
@@ -149,6 +150,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         'channel': _channel,
         'items': _cart.entries.map((e) => {'product_id': e.key, 'quantity': e.value}).toList(),
         'discount': _discount.text.trim(),
+        'coupon_code': _coupon.text.trim(),
         'payment_method': _paymentMethod,
         'paid': _paid,
         'first_name': _firstName.text.trim(),
@@ -183,7 +185,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         ],
       ));
       if (mounted) {
-        setState(() { _cart.clear(); _cartProducts.clear(); _discount.text = '0'; _saving = false; });
+        setState(() { _cart.clear(); _cartProducts.clear(); _discount.text = '0'; _coupon.clear(); _saving = false; });
         if (showInvoice == true) {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailPage(orderId: id, number: number)));
         }
@@ -274,6 +276,9 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
                 TextField(controller: _discount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(labelText: 'مبلغ تخفیف (به واحد پول فروشگاه)')),
                 const SizedBox(height: 8),
+                TextField(controller: _coupon, textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'کد تخفیف مشتری (اختیاری)', hintText: 'کد را وارد کنید')),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: _paymentMethod,
                   decoration: const InputDecoration(labelText: 'روش پرداخت'),
@@ -337,7 +342,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('متوجه شدم'))],
       ));
       if (mounted) {
-        setState(() { _cart.clear(); _discount.text = '0'; _saving = false; });
+        setState(() { _cart.clear(); _discount.text = '0'; _coupon.clear(); _saving = false; });
         await _load();
       }
     } on DioException catch (e) {
