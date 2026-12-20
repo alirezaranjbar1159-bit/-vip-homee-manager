@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('23 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product + 3 customer routes)', count($reg) === 23);
+    check('22 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product + 2 sales routes)', count($reg) === 22);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -147,19 +147,23 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all six order/product mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all seven order/product/sales mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 6);
+    })) === 7);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 23);
-    $customerRoutes = array_values(array_filter($reg, static function ($r) {
-        return strpos($r['path'], '/customers') === 0;
+    })) === 22);
+    $salesRoutes = array_values(array_filter($reg, static function ($r) {
+        return strpos($r['path'], '/sales/') === 0;
     }));
-    check('three customer routes are registered', count($customerRoutes) === 3);
-    check('all customer routes are read-only GET routes', count(array_filter($customerRoutes, static function ($r) {
-        return $r['methods'] === 'GET' && !$r['guarded'];
-    })) === 3);
+    check('two in-person sales routes are registered', count($salesRoutes) === 2);
+    check('payment methods are read-only and sale creation is guarded', count(array_filter($salesRoutes, static function ($r) {
+        return ($r['path'] === '/sales/payment-methods' && $r['methods'] === 'GET' && !$r['guarded'])
+            || ($r['path'] === '/sales/in-person' && $r['methods'] === 'POST' && $r['guarded']);
+    })) === 2);
+    check('standalone customer-directory routes are removed', count(array_filter($reg, static function ($r) {
+        return strpos($r['path'], '/customers') === 0;
+    })) === 0);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];
