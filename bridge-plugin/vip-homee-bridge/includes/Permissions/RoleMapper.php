@@ -16,7 +16,7 @@ final class RoleMapper
     {
         return [
             'dashboard.view', 'dashboard.financials',
-            'orders.view', 'orders.edit', 'orders.update_status', 'orders.add_note',
+            'orders.view', 'orders.edit', 'orders.update_status', 'orders.add_note', 'orders.create_in_person',
             'products.view', 'products.edit', 'products.update_stock',
             'customers.view',
             'invoices.view', 'invoices.manage',
