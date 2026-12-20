@@ -175,7 +175,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('متوجه شدم'))],
       ));
       if (mounted) {
-        setState(() { _cart.clear(); _discount.text = '0'; _saving = false; });
+        setState(() { _cart.clear(); _cartProducts.clear(); _discount.text = '0'; _saving = false; });
         await _load();
       }
     } on DioException catch (e) {
