@@ -109,7 +109,11 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
     }
   }
 
-  _SaleProduct? _product(int id) {\n    if (_cartProducts[id] != null) return _cartProducts[id];\n    for (final p in _products) { if (p.id == id) return p; }\n    return null;\n  }
+  _SaleProduct? _product(int id) {
+    if (_cartProducts[id] != null) return _cartProducts[id];
+    for (final p in _products) { if (p.id == id) return p; }
+    return null;
+  }
 
   void _add(_SaleProduct p) {
     final next = (_cart[p.id] ?? 0) + 1;
@@ -423,11 +427,6 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
                 CheckboxListTile(contentPadding: EdgeInsets.zero, value: _paid, onChanged: _saving ? null : (v) => setState(() => _paid = v ?? false),
                   title: const Text('مبلغ دریافت شده است'), controlAffinity: ListTileControlAffinity.leading),
                 const Divider(),
-                Row(children: [
-                  const Expanded(child: Text('جمع تقریبی کالاها', style: TextStyle(color: AppColors.textMuted))),
-                  Text(formatMoney(_subtotal(), _products.isEmpty ? '' : _products.first.currency), style: const TextStyle(fontWeight: FontWeight.w700)),
-                ]),
-                const SizedBox(height: 4),
                 const Text('مبلغ قطعی، تخفیف و موجودی در سمت ووکامرس دوباره بررسی می‌شود.', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
               ])),
               const SizedBox(height: 16),
