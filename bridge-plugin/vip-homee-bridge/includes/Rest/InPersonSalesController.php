@@ -21,7 +21,7 @@ final class InPersonSalesController
                 return new \WP_Error('vipb_payment_methods_unavailable', 'Payment methods are unavailable.', ['status' => 503]);
             }
             $gateways = WC()->payment_gateways()->payment_gateways();
-            $items = [];
+            $items = [['id' => 'vipb_manual', 'title' => 'پرداخت حضوری (نقدی / کارت‌خوان)']];
             foreach ($gateways as $id => $gateway) {
                 if ($gateway && $gateway->enabled === 'yes') {
                     $items[] = ['id' => sanitize_key((string) $id), 'title' => OrderPresenter::text($gateway->get_title(), 100)];
