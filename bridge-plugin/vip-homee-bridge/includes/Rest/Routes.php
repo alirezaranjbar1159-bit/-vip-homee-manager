@@ -44,10 +44,6 @@ final class Routes
         self::add('/sales/payment-methods', 'GET', [InPersonSalesController::class, 'payment_methods'], Authenticator::guard('orders.create_in_person'));
         self::add('/sales/in-person', 'POST', [InPersonSalesController::class, 'create'], Authenticator::guard('orders.create_in_person'));
 
-        // Stage 5: customer directory and order history are read-only.
-        self::add('/customers', 'GET', [CustomersController::class, 'index'], Authenticator::guard('customers.view'));
-        self::add('/customers/(?P<id>\\d{1,12})', 'GET', [CustomersController::class, 'show'], Authenticator::guard('customers.view'));
-        self::add('/customers/(?P<id>\\d{1,12})/orders', 'GET', [CustomersController::class, 'orders'], Authenticator::guard('customers.view'));
     }
 
     /**
