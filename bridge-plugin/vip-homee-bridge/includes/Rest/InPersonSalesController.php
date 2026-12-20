@@ -124,10 +124,14 @@ final class InPersonSalesController
                 $methodId = sanitize_key((string) ($body['payment_method'] ?? ''));
                 $gateways = function_exists('WC') && WC() && WC()->payment_gateways()
                     ? WC()->payment_gateways()->payment_gateways() : [];
-                if ($methodId === '' || !isset($gateways[$methodId]) || $gateways[$methodId]->enabled !== 'yes') {
-                    throw new \InvalidArgumentException('Choose an active WooCommerce payment method.');
+                if ($methodId === 'vipb_manual') {
+                    $order->set_payment_method('vipb_manual');
+                    $order->set_payment_method_title('پرداخت حضوری (نقدی / کارت‌خوان)');
+                } elseif ($methodId !== '' && isset($gateways[$methodId]) && $gateways[$methodId]->enabled === 'yes') {
+                    $order->set_payment_method($gateways[$methodId]);
+                } else {
+                    throw new \\InvalidArgumentException('Choose a valid payment method.');
                 }
-                $order->set_payment_method($gateways[$methodId]);
                 $order->set_created_via('vip-homee-manager');
                 $order->update_meta_data('_vipb_sale_channel', $channel);
                 $ctx = Authenticator::context();
