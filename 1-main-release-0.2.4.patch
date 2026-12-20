@@ -1,0 +1,59 @@
+From 3c445e56d94eecea15b08a981de76dd73ba77b73 Mon Sep 17 00:00:00 2001
+From: "Claude (local)" <dev@local>
+Date: Sun, 20 Dec 2026 11:47:09 +0000
+Subject: [PATCH] Release 0.2.4: bump version + changelog for guest-order
+ counting (no logic change)
+
+---
+ readme.txt           | 6 +++++-
+ vip-homee-bridge.php | 4 ++--
+ 2 files changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/readme.txt b/readme.txt
+index 36facfb..0786b71 100644
+--- a/readme.txt
++++ b/readme.txt
+@@ -1,13 +1,17 @@
+ === VIP HOMEE Bridge ===
+ Requires at least: 5.8
+ Requires PHP: 7.4
+-Stable tag: 0.2.3
++Stable tag: 0.2.4
+ License: GPLv2 or later
+ 
+ API امن مخصوص اپلیکیشن اندروید VIP HOMEE Manager (ورود، توکن، سلامت، حالت فقط‌خواندنی، صفحه‌ی تنظیمات مدیر).
+ مستقل از ربات بله و افزونه‌ی VIP HOMEE Manager. به جدول‌های ووکامرس چیزی اضافه یا از آن‌ها تغییر نمی‌دهد.
+ 
+ == Changelog ==
++= 0.2.4 =
++* فهرست و جزئیات مشتریان: سفارش‌های مهمان با ایمیل صورتحساب یکسان در orders_count شمرده می‌شوند و فیلد guest_email_orders_count اضافه شد (فقط نمایشی؛ مالکیت سفارش‌ها تغییر نمی‌کند).
++* افزایش نسخه تا بتوان نصب نسخه جدید را از روی plugin_version تشخیص داد.
++
+ = 0.2.3 =
+ * اصلاح فهرست مشتریان با WP_User_Query و بارگذاری پروفایل از طریق WC_Customer؛ حذف وابستگی نادرست به wc_get_customers و wc_get_customer.
+ * اصلاح شاخص عیب‌یابی برای بررسی کلاس WC_Customer به‌جای تابع غیرموجود wc_get_customers.
+diff --git a/vip-homee-bridge.php b/vip-homee-bridge.php
+index 19630ed..42134ab 100644
+--- a/vip-homee-bridge.php
++++ b/vip-homee-bridge.php
+@@ -2,7 +2,7 @@
+ /**
+  * Plugin Name:       VIP HOMEE Bridge
+  * Description:       Independent, secure API for the VIP HOMEE Manager Android app. Does not modify or depend on the VIP HOMEE Manager plugin or on any Bale bot plugin.
+- * Version:           0.2.3
++ * Version:           0.2.4
+  * Requires at least: 5.8
+  * Requires PHP:      7.4
+  * Author:            VIP HOMEE
+@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
+     exit;
+ }
+ 
+-define('VIPB_VERSION', '0.2.3');
++define('VIPB_VERSION', '0.2.4');
+ define('VIPB_DB_VERSION', '1');
+ define('VIPB_API_VERSION', 1);
+ define('VIPB_REST_NAMESPACE', 'vipmanager/v1');
+-- 
+2.43.0
+
