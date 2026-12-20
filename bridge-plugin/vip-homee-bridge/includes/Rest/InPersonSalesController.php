@@ -1,10 +1,10 @@
 <?php
-namespace VipHomee\\Bridge\\Rest;
+namespace VipHomee\Bridge\Rest;
 
-use VipHomee\\Bridge\\Auth\\Authenticator;
-use VipHomee\\Bridge\\Audit\\AuditLogger;
-use VipHomee\\Bridge\\Core\\Cache;
-use VipHomee\\Bridge\\Woo\\OrderPresenter;
+use VipHomee\Bridge\Auth\Authenticator;
+use VipHomee\Bridge\Audit\AuditLogger;
+use VipHomee\Bridge\Core\Cache;
+use VipHomee\Bridge\Woo\OrderPresenter;
 
 defined('ABSPATH') || exit;
 
@@ -14,11 +14,11 @@ defined('ABSPATH') || exit;
  */
 final class InPersonSalesController
 {
-    public static function payment_methods(\\WP_REST_Request $request)
+    public static function payment_methods(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () {
             if (!function_exists('WC') || !WC() || !WC()->payment_gateways()) {
-                return new \\WP_Error('vipb_payment_methods_unavailable', 'Payment methods are unavailable.', ['status' => 503]);
+                return new \WP_Error('vipb_payment_methods_unavailable', 'Payment methods are unavailable.', ['status' => 503]);
             }
             $gateways = WC()->payment_gateways()->payment_gateways();
             $items = [];
@@ -31,51 +31,51 @@ final class InPersonSalesController
         });
     }
 
-    public static function create(\\WP_REST_Request $request)
+    public static function create(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $body = $request->get_json_params();
             if (!is_array($body)) {
-                return new \\WP_Error('vipb_invalid_sale', 'Invalid sale request.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_sale', 'Invalid sale request.', ['status' => 400]);
             }
 
             $channel = isset($body['channel']) ? sanitize_key((string) $body['channel']) : '';
             if (!in_array($channel, ['in_store', 'phone'], true)) {
-                return new \\WP_Error('vipb_invalid_sale_channel', 'Choose in-store or telephone sale.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_sale_channel', 'Choose in-store or telephone sale.', ['status' => 400]);
             }
 
             $rows = $body['items'] ?? null;
             if (!is_array($rows) || count($rows) < 1 || count($rows) > 50) {
-                return new \\WP_Error('vipb_invalid_sale_items', 'A sale must contain 1 to 50 product lines.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_sale_items', 'A sale must contain 1 to 50 product lines.', ['status' => 400]);
             }
 
             $order = wc_create_order(['customer_id' => 0]);
-            if (is_wp_error($order) || !($order instanceof \\WC_Order)) {
-                return new \\WP_Error('vipb_sale_create_failed', 'Could not create the sale.', ['status' => 500]);
+            if (is_wp_error($order) || !($order instanceof \WC_Order)) {
+                return new \WP_Error('vipb_sale_create_failed', 'Could not create the sale.', ['status' => 500]);
             }
 
             try {
                 $seen = [];
                 foreach ($rows as $row) {
                     if (!is_array($row)) {
-                        throw new \\InvalidArgumentException('Invalid product line.');
+                        throw new \InvalidArgumentException('Invalid product line.');
                     }
                     $id = isset($row['product_id']) ? absint($row['product_id']) : 0;
                     $qty = isset($row['quantity']) ? filter_var($row['quantity'], FILTER_VALIDATE_INT) : false;
                     if ($id < 1 || $qty === false || $qty < 1 || $qty > 10000 || isset($seen[$id])) {
-                        throw new \\InvalidArgumentException('Invalid or duplicate product line.');
+                        throw new \InvalidArgumentException('Invalid or duplicate product line.');
                     }
                     $seen[$id] = true;
                     $product = wc_get_product($id);
-                    if (!($product instanceof \\WC_Product) || !$product->is_purchasable() || !$product->is_in_stock()
+                    if (!($product instanceof \WC_Product) || !$product->is_purchasable() || !$product->is_in_stock()
                         || $product->is_type('variable') || $product->is_type('grouped') || $product->is_type('external')) {
-                        throw new \\DomainException('A selected product is unavailable for sale.');
+                        throw new \DomainException('A selected product is unavailable for sale.');
                     }
                     if (!$product->has_enough_stock($qty)) {
-                        throw new \\DomainException('Insufficient stock for: ' . $product->get_name());
+                        throw new \DomainException('Insufficient stock for: ' . $product->get_name());
                     }
                     if (!$order->add_product($product, $qty)) {
-                        throw new \\RuntimeException('Could not add a product to the sale.');
+                        throw new \RuntimeException('Could not add a product to the sale.');
                     }
                 }
 
@@ -87,10 +87,10 @@ final class InPersonSalesController
                 $postcode = sanitize_text_field((string) ($body['postcode'] ?? ''));
                 $country = strtoupper(sanitize_text_field((string) ($body['country'] ?? 'IR')));
                 foreach ([$first, $last, $phone, $address1, $city, $postcode] as $field) {
-                    if (strlen($field) > 120) throw new \\InvalidArgumentException('Customer field is too long.');
+                    if (strlen($field) > 120) throw new \InvalidArgumentException('Customer field is too long.');
                 }
                 if ($country !== '' && !preg_match('/^[A-Z]{2}$/', $country)) {
-                    throw new \\InvalidArgumentException('Invalid country code.');
+                    throw new \InvalidArgumentException('Invalid country code.');
                 }
                 $billing = [
                     'first_name' => $first, 'last_name' => $last, 'phone' => $phone,
@@ -109,11 +109,11 @@ final class InPersonSalesController
                 $rawDiscount = $body['discount'] ?? '0';
                 if (!is_scalar($rawDiscount) || !is_numeric((string) $rawDiscount) || (float) $rawDiscount < 0
                     || strlen((string) $rawDiscount) > 20 || (float) $rawDiscount > $subtotal) {
-                    throw new \\InvalidArgumentException('Discount must be between zero and the sale subtotal.');
+                    throw new \InvalidArgumentException('Discount must be between zero and the sale subtotal.');
                 }
                 $discount = wc_format_decimal((string) $rawDiscount);
                 if ((float) $discount > 0) {
-                    $fee = new \\WC_Order_Item_Fee();
+                    $fee = new \WC_Order_Item_Fee();
                     $fee->set_name('تخفیف فروش حضوری');
                     $fee->set_amount(0 - (float) $discount);
                     $fee->set_total(0 - (float) $discount);
@@ -125,7 +125,7 @@ final class InPersonSalesController
                 $gateways = function_exists('WC') && WC() && WC()->payment_gateways()
                     ? WC()->payment_gateways()->payment_gateways() : [];
                 if ($methodId === '' || !isset($gateways[$methodId]) || $gateways[$methodId]->enabled !== 'yes') {
-                    throw new \\InvalidArgumentException('Choose an active WooCommerce payment method.');
+                    throw new \InvalidArgumentException('Choose an active WooCommerce payment method.');
                 }
                 $order->set_payment_method($gateways[$methodId]);
                 $order->set_created_via('vip-homee-manager');
@@ -146,8 +146,8 @@ final class InPersonSalesController
                 }
 
                 $order = wc_get_order($order->get_id());
-                if (!($order instanceof \\WC_Order)) {
-                    throw new \\RuntimeException('Sale could not be reloaded.');
+                if (!($order instanceof \WC_Order)) {
+                    throw new \RuntimeException('Sale could not be reloaded.');
                 }
                 AuditLogger::log('in_person_sale_created', 'ok', $sellerId, (int) $ctx['session']['id'], [
                     'order_id' => (int) $order->get_id(), 'channel' => $channel,
@@ -162,20 +162,20 @@ final class InPersonSalesController
                     'currency' => (string) $order->get_currency(),
                     'paid' => (bool) $order->is_paid(),
                 ], false);
-            } catch (\\Throwable $e) {
-                if ($order instanceof \\WC_Order && $order->get_stock_reduced()) {
+            } catch (\Throwable $e) {
+                if ($order instanceof \WC_Order && $order->get_stock_reduced()) {
                     // Keep an auditable cancelled order and let WooCommerce restore its stock.
                     $order->update_status('cancelled', 'ثبت فروش ناموفق بود؛ موجودی توسط ووکامرس بازگردانده شد.');
-                } elseif ($order instanceof \\WC_Order) {
+                } elseif ($order instanceof \WC_Order) {
                     $order->delete(true);
                 }
-                if ($e instanceof \\DomainException) {
-                    return new \\WP_Error('vipb_sale_stock_or_product', $e->getMessage(), ['status' => 409]);
+                if ($e instanceof \DomainException) {
+                    return new \WP_Error('vipb_sale_stock_or_product', $e->getMessage(), ['status' => 409]);
                 }
-                if ($e instanceof \\InvalidArgumentException) {
-                    return new \\WP_Error('vipb_invalid_sale', $e->getMessage(), ['status' => 400]);
+                if ($e instanceof \InvalidArgumentException) {
+                    return new \WP_Error('vipb_invalid_sale', $e->getMessage(), ['status' => 400]);
                 }
-                return new \\WP_Error('vipb_sale_failed', 'The sale was not saved. No order was retained.', ['status' => 500]);
+                return new \WP_Error('vipb_sale_failed', 'The sale was not saved. No order was retained.', ['status' => 500]);
             }
         });
     }
