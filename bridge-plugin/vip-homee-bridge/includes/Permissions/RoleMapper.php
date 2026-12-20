@@ -46,7 +46,7 @@ final class RoleMapper
             return ['role' => 'manager', 'permissions' => self::all_permissions()];
         }
         if (in_array('vipb_seller', $roles, true)) {
-            return ['role' => 'seller', 'permissions' => Settings::seller_permissions()];
+            return ['role' => 'seller', 'permissions' => Settings::seller_permissions((int) $user->ID)];
         }
         return null;
     }
