@@ -81,15 +81,6 @@ class DashboardPage extends ConsumerWidget {
 
   List<Widget> _content(BuildContext context, AppUser user, DashboardSummary d) {
     final tiles = <Widget>[
-      if (d.customersRegistered != null)
-        _Tile(
-          icon: Icons.people_alt_outlined,
-          value: toPersianDigits(d.customersRegistered!),
-          label: 'مشتریان ثبت‌نام‌شده',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('فهرست و مدیریت مشتریان در مرحله ۵ اضافه می‌شود.')),
-          ),
-        ),
       if (d.newToday != null)
         _Tile(
           icon: Icons.shopping_cart_outlined,
