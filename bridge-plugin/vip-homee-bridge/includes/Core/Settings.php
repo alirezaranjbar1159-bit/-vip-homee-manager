@@ -81,9 +81,12 @@ final class Settings
     }
 
     /** @return string[] */
-    public static function seller_permissions(): array
+    public static function seller_permissions(int $user_id = 0): array
     {
-        $configured = get_option('vipb_seller_permissions', null);
+        $configured = $user_id > 0 ? get_user_meta($user_id, 'vipb_seller_permissions', true) : null;
+        if (!is_array($configured)) {
+            $configured = get_option('vipb_seller_permissions', null);
+        }
         if (!is_array($configured)) {
             return RoleMapper::default_seller_permissions();
         }
