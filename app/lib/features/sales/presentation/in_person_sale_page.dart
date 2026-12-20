@@ -9,6 +9,7 @@ import '../../../core/utils/persian_digits.dart';
 import '../../../core/widgets/gold_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../orders/presentation/order_detail_page.dart';
 
 class _SaleProduct {
   const _SaleProduct({required this.id, required this.name, required this.price,
@@ -165,7 +166,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       final number = (data['number'] ?? id).toString();
       final total = (data['total'] ?? '').toString();
       final currency = (data['currency'] ?? '').toString();
-      await showDialog<void>(context: context, barrierDismissible: false, builder: (context) => AlertDialog(
+      final showInvoice = await showDialog<bool>(context: context, barrierDismissible: false, builder: (context) => AlertDialog(
         title: const Text('فروش با موفقیت ثبت شد'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('شماره سفارش: ${toPersianDigits(number)}'),
@@ -176,10 +177,16 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
           const SizedBox(height: 8),
           const Text('موجودی از طریق ووکامرس به‌روزرسانی شد.'),
         ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('متوجه شدم'))],
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('بستن')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('مشاهده فاکتور')),
+        ],
       ));
       if (mounted) {
         setState(() { _cart.clear(); _cartProducts.clear(); _discount.text = '0'; _saving = false; });
+        if (showInvoice == true) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailPage(orderId: id, number: number)));
+        }
         await _load();
       }
     } on DioException catch (e) {
