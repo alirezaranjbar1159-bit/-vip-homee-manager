@@ -68,6 +68,15 @@ final class OrderPresenter
             $coupons[] = self::text($code);
         }
 
+        $discount_total = (float) $order->get_discount_total();
+        // Staff-entered sale discounts are stored as a negative, non-taxable fee.
+        if (method_exists($order, 'get_total_fees')) {
+            $fee_total = (float) $order->get_total_fees();
+            if ($fee_total < 0) {
+                $discount_total += abs($fee_total);
+            }
+        }
+
         $customer = ['name' => self::customer_name($order)];
         if ($include_contact) {
             $customer['email'] = self::text($order->get_billing_email());
@@ -87,7 +96,7 @@ final class OrderPresenter
             'shipping'         => self::address($order, 'shipping', $labels, $include_contact),
             'totals'           => [
                 'subtotal' => self::text($order->get_subtotal()),
-                'discount' => self::text($order->get_discount_total()),
+                'discount' => self::num($discount_total),
                 'shipping' => self::text($order->get_shipping_total()),
                 'tax'      => self::text($order->get_total_tax()),
                 'total'    => self::text($order->get_total()),
