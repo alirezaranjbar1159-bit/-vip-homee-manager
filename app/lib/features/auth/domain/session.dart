@@ -6,10 +6,10 @@ class AppUser {
   final String role; // 'manager' | 'seller'
   final Set<String> permissions;
 
-  bool get isManager => role == 'manager';
+  bool get isManager => role == 'manager' || role == 'internal_manager';
   bool can(String permission) => permissions.contains(permission);
 
-  String get roleLabel => isManager ? 'مدیر' : 'فروشنده';
+  String get roleLabel => role == 'manager' ? 'مدیر' : role == 'internal_manager' ? 'مدیر داخلی' : 'فروشنده';
 
   factory AppUser.fromJson(Map<String, dynamic> j) => AppUser(
         id: (j['id'] as num).toInt(),
