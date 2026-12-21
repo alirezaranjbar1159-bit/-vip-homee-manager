@@ -236,7 +236,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         ],
       ));
       if (mounted) {
-        setState(() { _cart.clear(); _cartProducts.clear(); _discount.text = '0'; _coupon.clear(); _saving = false; });
+        setState(() { _cart.clear(); _cartProducts.clear(); _discount.text = '0'; _coupon.clear(); _search.clear(); _firstName.clear(); _lastName.clear(); _phone.clear(); _address.clear(); _city.clear(); _postcode.clear(); _step = 0; _saving = false; });
         if (showInvoice == true) {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailPage(orderId: id, number: number)));
         }
