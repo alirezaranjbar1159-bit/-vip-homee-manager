@@ -460,7 +460,7 @@ final class StaffController
             if (!function_exists('wp_delete_user')) {
                 require_once ABSPATH . 'wp-admin/includes/user.php';
             }
-            $deleted = wp_delete_user($user_id);
+            $deleted = wp_delete_user($user_id, function_exists('get_current_user_id') ? get_current_user_id() : 0);
             if (!$deleted || get_user_by('id', $user_id)) {
                 return new \WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده تأیید نشد.', ['status' => 500]);
             }
