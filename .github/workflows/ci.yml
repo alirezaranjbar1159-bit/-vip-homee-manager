@@ -80,13 +80,13 @@ jobs:
       - name: Build installable ZIP
         run: |
           mkdir -p dist
-          zip -r dist/vip-homee-bridge-0.2.0.zip vip-homee-bridge
+          zip -r dist/vip-homee-bridge-0.2.1.zip vip-homee-bridge
         working-directory: bridge-plugin
       - name: Upload Bridge ZIP
         uses: actions/upload-artifact@v4
         with:
           name: vip-homee-bridge-0.2.0
-          path: bridge-plugin/dist/vip-homee-bridge-0.2.0.zip
+          path: bridge-plugin/dist/vip-homee-bridge-0.2.1.zip
           if-no-files-found: error
           retention-days: 30
 
