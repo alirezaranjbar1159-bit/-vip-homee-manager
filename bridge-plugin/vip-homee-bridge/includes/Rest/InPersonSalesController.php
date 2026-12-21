@@ -153,7 +153,7 @@ final class InPersonSalesController
                 $methodId = sanitize_key((string) ($body['payment_method'] ?? ''));
                 $paymentTitles = ['vipb_card_reader' => 'کارت‌خوان', 'vipb_card_to_card' => 'کارت به کارت'];
                 if (!isset($paymentTitles[$methodId])) {
-                    throw new \\InvalidArgumentException('روش پرداخت معتبر نیست.');
+                    throw new \InvalidArgumentException('روش پرداخت معتبر نیست.');
                 }
                 $order->set_payment_method($methodId);
                 $order->set_payment_method_title($paymentTitles[$methodId]);
