@@ -99,20 +99,28 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       final payments = (m['items'] as List).whereType<Map>().map((e) =>
           _PaymentMethod((e['id'] ?? '').toString(), (e['title'] ?? '').toString()))
           .where((e) => e.id.isNotEmpty).toList();
-      if (mounted) setState(() {
-        _products = products; _payments = payments;
-        _paymentMethod = payments.any((e) => e.id == _paymentMethod) ? _paymentMethod : (payments.isEmpty ? null : payments.first.id);
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _products = products; _payments = payments;
+          _paymentMethod = payments.any((e) => e.id == _paymentMethod) ? _paymentMethod : (payments.isEmpty ? null : payments.first.id);
+          _loading = false;
+        });
+      }
     } on DioException catch (e) {
-      if (mounted) setState(() { _error = ApiError.fromDio(e).userMessage; _loading = false; });
+      if (mounted) {
+        setState(() { _error = ApiError.fromDio(e).userMessage; _loading = false; });
+      }
     } catch (_) {
-      if (mounted) setState(() { _error = 'اطلاعات فروش از سرور معتبر نیست.'; _loading = false; });
+      if (mounted) {
+        setState(() { _error = 'اطلاعات فروش از سرور معتبر نیست.'; _loading = false; });
+      }
     }
   }
 
   _SaleProduct? _product(int id) {
-    if (_cartProducts[id] != null) return _cartProducts[id];
+    if (_cartProducts[id] != null) {
+      return _cartProducts[id];
+    }
     for (final p in _products) {
       if (p.id == id) {
         return p;
@@ -131,7 +139,10 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   }
 
   void _quantity(int id, int next) {
-    if (next < 1) { setState(() { _cart.remove(id); _cartProducts.remove(id); }); return; }
+    if (next < 1) {
+      setState(() { _cart.remove(id); _cartProducts.remove(id); });
+      return;
+    }
     final p = _product(id);
     if (p != null && p.manageStock && p.stock != null && next > p.stock!) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعداد انتخابی از موجودی سایت بیشتر است.')));
@@ -141,7 +152,9 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   }
 
   Future<void> _submit() async {
-    if (_saving || _cart.isEmpty || _paymentMethod == null) return;
+    if (_saving || _cart.isEmpty || _paymentMethod == null) {
+      return;
+    }
     final discountText = _discount.text.trim();
     if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(discountText)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ تخفیف معتبر نیست.')));
@@ -166,7 +179,9 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       });
       final data = response.data;
       if (data is! Map || (data['order_id'] as num?) == null) throw StateError('Invalid sale result');
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       final id = (data['order_id'] as num).toInt();
       final number = (data['number'] ?? id).toString();
       final total = (data['total'] ?? '').toString();
@@ -195,11 +210,17 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         await _load();
       }
     } on DioException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+      }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت فروش انجام نشد؛ وضعیت سفارش را در سایت بررسی کنید.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت فروش انجام نشد؛ وضعیت سفارش را در سایت بررسی کنید.')));
+      }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
