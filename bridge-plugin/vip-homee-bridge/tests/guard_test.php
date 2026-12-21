@@ -147,7 +147,7 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all ten order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all eleven order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
     })) === 11);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
