@@ -82,6 +82,14 @@ class DashboardPage extends ConsumerWidget {
 
   List<Widget> _content(BuildContext context, AppUser user, DashboardSummary d) {
     final tiles = <Widget>[
+      if (user.isManager || user.can('orders.create_in_person'))
+        _Tile(
+          icon: Icons.point_of_sale_outlined,
+          label: 'فروش حضوری',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const InPersonSalePage()),
+          ),
+        ),
       if (d.newToday != null)
         _Tile(
           icon: Icons.shopping_cart_outlined,
@@ -98,14 +106,6 @@ class DashboardPage extends ConsumerWidget {
           label: 'فروش امروز (${currencyLabel(d.currency)})',
           onTap: () => ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('گزارش تفصیلی فروش در مرحله ۶ اضافه می‌شود.')),
-          ),
-        ),
-      if (user.isManager || user.can('orders.create_in_person'))
-        _Tile(
-          icon: Icons.point_of_sale_outlined,
-          label: 'فروش حضوری / تلفنی',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const InPersonSalePage()),
           ),
         ),
       // Product management is a first-class dashboard tile for managers.
@@ -247,7 +247,7 @@ class _Tile extends StatelessWidget {
         child: GoldCard(
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
           child: Column(children: [
-            Icon(icon, color: AppColors.gold, size: 30),
+            SizedBox(width: 52, height: 52, child: Center(child: Icon(icon, color: AppColors.gold, size: 30))),
             const SizedBox(height: 10),
             if (value != null) ...[
               FittedBox(fit: BoxFit.scaleDown, child: Text(value!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
