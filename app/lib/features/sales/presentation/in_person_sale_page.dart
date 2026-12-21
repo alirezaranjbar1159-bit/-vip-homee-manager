@@ -124,7 +124,9 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   }
 
   Future<void> _loadMore() async {
-    if (_loadingMore || _page >= _totalPages) return;
+    if (_loadingMore || _page >= _totalPages) {
+      return;
+    }
     setState(() => _loadingMore = true);
     try {
       final nextPage = _page + 1;
@@ -392,5 +394,4 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
             ]),
     );
   }
-}
 }
