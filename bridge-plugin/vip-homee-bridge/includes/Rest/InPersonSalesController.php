@@ -4,7 +4,6 @@ namespace VipHomee\Bridge\Rest;
 use VipHomee\Bridge\Auth\Authenticator;
 use VipHomee\Bridge\Audit\AuditLogger;
 use VipHomee\Bridge\Core\Cache;
-use VipHomee\Bridge\Woo\OrderPresenter;
 
 defined('ABSPATH') || exit;
 
