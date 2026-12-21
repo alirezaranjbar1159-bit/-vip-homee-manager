@@ -168,13 +168,70 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
     return null;
   }
 
-  void _add(_SaleProduct p) {
-    if (p.status != 'publish' || p.stockStatus != 'instock' || ['variable', 'grouped', 'external'].contains(p.type)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('این محصول فعلاً برای ثبت فروش حضوری قابل انتخاب نیست.')));
+  Future<void> _selectProduct(_SaleProduct product) async {
+    if (product.status != 'publish') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('این محصول منتشر نشده و قابل فروش نیست.')));
       return;
     }
+    if (product.type == 'variable') {
+      try {
+        final response = await _dio.get<dynamic>('/products/${product.id}/variations');
+        final data = response.data;
+        if (data is! Map || data['items'] is! List) throw StateError('Invalid variations response');
+        final variations = (data['items'] as List).whereType<Map>()
+            .map((e) => _SaleProduct.fromJson(Map<String, dynamic>.from(e)))
+            .where((e) => e.id > 0 && e.status == 'publish')
+            .toList();
+        if (!mounted) return;
+        if (variations.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('برای این محصول تنوع فعال و قابل انتخابی ثبت نشده است.')));
+          return;
+        }
+        final selected = await showDialog<_SaleProduct>(context: context, builder: (context) => AlertDialog(
+          title: Text('انتخاب تنوع: ${product.name}'),
+          content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: variations.map((v) => ListTile(
+              title: Text(v.name),
+              subtitle: Text('قیمت: ${formatMoney(v.price, v.currency)} • موجودی: ${v.stockStatus != 'instock' ? 'ناموجود' : v.stock == null ? 'مدیریت‌نشده' : toPersianDigits(v.stock!)}'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.pop(context, v),
+            )).toList(),
+          ))),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف'))],
+        ));
+        if (selected != null) await _add(selected);
+        return;
+      } on DioException catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+        return;
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('دریافت تنوع‌های محصول انجام نشد.')));
+        return;
+      }
+    }
+    if (['grouped', 'external'].contains(product.type)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('این نوع محصول فعلاً در فروش حضوری پشتیبانی نمی‌شود.')));
+      return;
+    }
+    await _add(product);
+  }
+
+  Future<void> _add(_SaleProduct p) async {
+    if (p.status != 'publish') return;
+    if (p.stockStatus != 'instock') {
+      final approved = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('هشدار: کالای ناموجود'),
+        content: Text('«${p.name}» در سایت ناموجود است. آیا با تأیید شما فروش حضوری آن ثبت شود؟ مقدار موجودی پس از ثبت طبق تنظیمات ووکامرس به‌روزرسانی می‌شود.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('تأیید فروش')),
+        ],
+      ));
+      if (approved != true || !mounted) return;
+    }
     final next = (_cart[p.id] ?? 0) + 1;
-    if (p.manageStock && p.stock != null && next > p.stock!) {
+    if (p.stockStatus == 'instock' && p.manageStock && p.stock != null && next > p.stock!) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعداد انتخابی از موجودی سایت بیشتر است.')));
       return;
     }
@@ -187,7 +244,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       return;
     }
     final p = _product(id);
-    if (p != null && p.manageStock && p.stock != null && next > p.stock!) {
+    if (p != null && p.stockStatus == 'instock' && p.manageStock && p.stock != null && next > p.stock!) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعداد انتخابی از موجودی سایت بیشتر است.')));
       return;
     }
@@ -206,7 +263,11 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
     setState(() => _saving = true);
     try {
       final response = await _dio.post<dynamic>('/sales/in-person', data: {
-        'items': _cart.entries.map((e) => {'product_id': e.key, 'quantity': e.value}).toList(),
+        'items': _cart.entries.map((e) => {
+          'product_id': e.key,
+          'quantity': e.value,
+          'allow_out_of_stock': _cartProducts[e.key]?.stockStatus != 'instock',
+        }).toList(),
         'discount': _discount.text.trim(),
         'coupon_code': _coupon.text.trim(),
         'payment_method': _paymentMethod,
@@ -304,14 +365,15 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
                   decoration: InputDecoration(hintText: 'جست‌وجوی محصول', prefixIcon: const Icon(Icons.search),
                     suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.search)))),
                 const SizedBox(height: 8),
-                if (_products.isEmpty) const GoldCard(child: EmptyHint('محصول موجود و قابل فروش پیدا نشد.')),
+                if (_products.isEmpty) const GoldCard(child: EmptyHint('محصولی پیدا نشد.')),
                 for (final p in _products) Card(
                   color: AppColors.surface, child: ListTile(
                     title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text('قیمت: ${formatMoney(p.price, p.currency)} • موجودی: ${p.stockStatus != 'instock' ? 'ناموجود' : p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}'),
                     trailing: IconButton(
-                      onPressed: _saving || p.status != 'publish' || p.stockStatus != 'instock' || ['variable', 'grouped', 'external'].contains(p.type) ? null : () => _add(p),
-                      icon: Icon(Icons.add_circle, color: p.status == 'publish' && p.stockStatus == 'instock' && !['variable', 'grouped', 'external'].contains(p.type) ? AppColors.gold : AppColors.textMuted),
+                      onPressed: _saving || p.status != 'publish' || ['grouped', 'external'].contains(p.type) ? null : () => _selectProduct(p),
+                      icon: Icon(p.type == 'variable' ? Icons.tune : Icons.add_circle,
+                        color: p.status == 'publish' && !['grouped', 'external'].contains(p.type) ? AppColors.gold : AppColors.textMuted),
                     ),
                   )),
                 if (_page < _totalPages) ...[
@@ -332,6 +394,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         Text(formatMoney(p.price, p.currency), style: const TextStyle(color: AppColors.textMuted)),
+                        if (p.stockStatus != 'instock') const Text('فروش با تأیید کالای ناموجود', style: TextStyle(color: AppColors.warning, fontSize: 11)),
                       ])),
                       IconButton(onPressed: _saving ? null : () => _quantity(p.id, entry.value - 1), icon: const Icon(Icons.remove_circle_outline)),
                       Text(toPersianDigits(entry.value), style: const TextStyle(fontWeight: FontWeight.w700)),
