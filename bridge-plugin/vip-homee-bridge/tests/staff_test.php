@@ -170,6 +170,13 @@ namespace {
         return get_user_by('id', $id);
     }
 
+    function wp_delete_user($id, $reassign = 0)
+    {
+        if (!isset($GLOBALS['staff_users'][(int) $id])) return false;
+        unset($GLOBALS['staff_users'][(int) $id], $GLOBALS['staff_meta'][(int) $id]);
+        return true;
+    }
+
     function get_users($args = [])
     {
         $result = [];
@@ -481,6 +488,23 @@ namespace {
     check('internal manager cannot manage sellers', is_array($internal_role)
         && !in_array('users.manage', $internal_role['permissions'], true));
     check('internal manager flag is returned in seller payload', ($internal['item']['internal_manager'] ?? false) === true);
+
+    // 4c. Seller deletion revokes sessions before removing the account.
+    reset_staff_state();
+    $seller_id = make_seller();
+    SessionRepository::$result = 2;
+    $deleted = StaffController::delete(new StaffRequest(['id' => $seller_id]));
+    check('seller deletion succeeds after session revocation', ($deleted['deleted'] ?? false) === true);
+    check('deleted seller account no longer exists', get_user_by('id', $seller_id) === false);
+    check('seller deletion revokes sessions', SessionRepository::$calls === [$seller_id]);
+
+    reset_staff_state();
+    $seller_id = make_seller();
+    SessionRepository::$result = null;
+    $delete_blocked = StaffController::delete(new StaffRequest(['id' => $seller_id]));
+    check('seller deletion is blocked when session revocation fails',
+        error_code($delete_blocked) === 'vipb_seller_delete_session_error'
+        && get_user_by('id', $seller_id) instanceof WP_User);
 
     // 5. Session revocation failure must disable the seller.
     reset_staff_state();
