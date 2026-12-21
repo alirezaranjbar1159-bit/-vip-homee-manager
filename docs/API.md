@@ -1,4 +1,4 @@
-# مستندات API — Bridge نسخه ۰.۲.۰ (api_version = 1)
+# مستندات API — Bridge نسخه ۰.۲.۱ (api_version = 1)
 
 پایه: `https://<سایت>/wp-json/vipmanager/v1` — همه‌ی پاسخ‌ها JSON و با `Cache-Control: no-store`.
 خطاها در قالب استاندارد وردپرس‌اند: `{"code": "...", "message": "...", "data": {"status": N}}`.
