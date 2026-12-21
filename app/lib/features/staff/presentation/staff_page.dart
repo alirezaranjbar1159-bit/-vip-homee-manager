@@ -13,7 +13,7 @@ const _sellerPermissions = <String, String>{
   'orders.view': 'مشاهده سفارش‌ها',
   'orders.update_status': 'تغییر وضعیت سفارش',
   'orders.add_note': 'ثبت یادداشت سفارش',
-  'orders.create_in_person': 'ثبت فروش حضوری و تلفنی',
+  'orders.create_in_person': 'ثبت فروش حضوری',
   'products.view': 'مشاهده محصولات',
   'products.update_stock': 'تغییر موجودی محصولات',
   'customers.view': 'مشاهده مشتریان',
