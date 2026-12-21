@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('26 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product + 2 sales + 4 staff routes)', count($reg) === 26);
+    check('27 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product + 2 sales + 5 staff routes)', count($reg) === 27);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -149,10 +149,10 @@ namespace {
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
     check('all ten order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 10);
+    })) === 11);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 26);
+    })) === 27);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
@@ -168,14 +168,14 @@ namespace {
     $staffRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/staff') === 0;
     }));
-    check('four staff routes are registered', count($staffRoutes) === 4);
+    check('five staff routes are registered', count($staffRoutes) === 5);
     check('staff list is read-only', count(array_filter($staffRoutes, static function ($r) {
         return $r['path'] === '/staff' && $r['methods'] === 'GET' && !$r['guarded'];
     })) === 1);
-    check('three staff mutation routes are guarded', count(array_filter($staffRoutes, static function ($r) {
-        return $r['methods'] === 'POST' && $r['guarded'];
-    })) === 3);
-    check('staff route count is exactly four', count($staffRoutes) === 4);
+    check('four staff mutation routes are guarded', count(array_filter($staffRoutes, static function ($r) {
+        return WritePolicy::is_write_method($r['methods']) && $r['guarded'];
+    })) === 4);
+    check('staff route count is exactly five', count($staffRoutes) === 5);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];
