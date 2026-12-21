@@ -136,11 +136,10 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
     setState(() => _cart[id] = next);
   }
 
-
   Future<void> _submit() async {
     if (_saving || _cart.isEmpty || _paymentMethod == null) return;
     final discountText = _discount.text.trim();
-    if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(discountText)) {
+    if (!RegExp(r'^\\d+(?:\\.\\d+)?$').hasMatch(discountText)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ تخفیف معتبر نیست.')));
       return;
     }
@@ -300,3 +299,4 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
             ]),
     );
   }
+}
