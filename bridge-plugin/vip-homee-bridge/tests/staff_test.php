@@ -370,6 +370,28 @@ namespace {
         error_code($weak) === 'vipb_weak_password'
     );
 
+    reset_staff_state();
+    $seven_char_password = StaffController::create(new StaffRequest([
+        'username' => 'seller_seven',
+        'display_name' => 'Seven',
+        'password' => 'Abc123!',
+    ]));
+
+    check('seven-character password is rejected',
+        error_code($seven_char_password) === 'vipb_weak_password'
+    );
+
+    reset_staff_state();
+    $eight_char_password = StaffController::create(new StaffRequest([
+        'username' => 'seller_eight',
+        'display_name' => 'Eight',
+        'password' => 'Abc123!@',
+    ]));
+
+    check('eight-character password is accepted',
+        isset($eight_char_password['item']['id'])
+    );
+
     $bad_name = StaffController::create(new StaffRequest([
         'username' => 'ab',
         'display_name' => 'Invalid',
