@@ -100,6 +100,12 @@ final class InPersonSalesController
                     if (!$product->is_in_stock() && !$allowOutOfStock) {
                         throw new \DomainException('این کالا ناموجود است و برای فروش آن تأیید لازم است: ' . $product->get_name());
                     }
+                    if (!$product->is_in_stock() && $allowOutOfStock) {
+                        $saleContext = Authenticator::context();
+                        if (!is_array($saleContext) || !in_array('products.update_stock', $saleContext['permissions'] ?? [], true)) {
+                            throw new \DomainException('برای فروش کالای ناموجود، مجوز مدیریت موجودی لازم است.');
+                        }
+                    }
                     if ($product->is_in_stock() && !$product->has_enough_stock($qty)) {
                         throw new \DomainException('Insufficient stock for: ' . $product->get_name());
                     }
