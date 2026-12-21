@@ -100,7 +100,7 @@ class DashboardPage extends ConsumerWidget {
             const SnackBar(content: Text('گزارش تفصیلی فروش در مرحله ۶ اضافه می‌شود.')),
           ),
         ),
-      if (user.can('orders.create_in_person'))
+      if (user.isManager || user.can('orders.create_in_person'))
         _Tile(
           icon: Icons.point_of_sale_outlined,
           label: 'فروش حضوری / تلفنی',
