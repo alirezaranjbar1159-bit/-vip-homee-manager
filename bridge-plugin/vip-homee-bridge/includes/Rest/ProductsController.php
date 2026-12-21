@@ -53,17 +53,17 @@ final class ProductsController
         });
     }
 
-    public static function variations(\\WP_REST_Request $request)
+    public static function variations(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $product = self::find((int) $request->get_param('id'));
             if (!$product || !$product->is_type('variable')) {
-                return new \\WP_Error('vipb_not_variable', 'این محصول تنوع قابل انتخاب ندارد.', ['status' => 400]);
+                return new \WP_Error('vipb_not_variable', 'این محصول تنوع قابل انتخاب ندارد.', ['status' => 400]);
             }
             $items = [];
             foreach ($product->get_children() as $variation_id) {
                 $variation = wc_get_product((int) $variation_id);
-                if (!($variation instanceof \\WC_Product_Variation) || !$variation->variation_is_visible()) {
+                if (!($variation instanceof \WC_Product_Variation) || !$variation->variation_is_visible()) {
                     continue;
                 }
                 $labels = [];
