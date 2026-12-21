@@ -140,11 +140,13 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
           .map((e) => _SaleProduct.fromJson(Map<String, dynamic>.from(e)))
           .where((e) => e.id > 0)
           .toList();
-      if (mounted) setState(() {
-        _products = [..._products, ...rows];
-        _page = nextPage;
-        _totalPages = data['pagination'] is Map ? ((data['pagination']['total_pages'] as num?)?.toInt() ?? _totalPages) : _totalPages;
-      });
+      if (mounted) {
+        setState(() {
+          _products = [..._products, ...rows];
+          _page = nextPage;
+          _totalPages = data['pagination'] is Map ? ((data['pagination']['total_pages'] as num?)?.toInt() ?? _totalPages) : _totalPages;
+        });
+      }
     } on DioException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
     } catch (_) {
