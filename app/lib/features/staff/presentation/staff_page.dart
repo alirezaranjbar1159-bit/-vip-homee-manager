@@ -134,8 +134,11 @@ class _StaffPageState extends ConsumerState<StaffPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
       await _load();
     } on DioException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ApiError.fromDio(e).userMessage)),
+        );
+      }
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
