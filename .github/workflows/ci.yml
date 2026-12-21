@@ -56,6 +56,8 @@ jobs:
         run: php bridge-plugin/vip-homee-bridge/tests/guard_test.php | tee -a php-tests-${{ matrix.php }}.log
       - name: Simulated orders/dashboard tests (WooCommerce faked, NOT a real store)
         run: php bridge-plugin/vip-homee-bridge/tests/orders_test.php | tee -a php-tests-${{ matrix.php }}.log
+      - name: Simulated seller management tests (WordPress stubbed)
+        run: php bridge-plugin/vip-homee-bridge/tests/staff_test.php | tee -a php-tests-${{ matrix.php }}.log
       - name: Summary
         if: always()
         run: echo "### PHP ${{ matrix.php }} - ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
@@ -78,13 +80,13 @@ jobs:
       - name: Build installable ZIP
         run: |
           mkdir -p dist
-          zip -r dist/vip-homee-bridge-0.2.0.zip vip-homee-bridge
+          zip -r dist/vip-homee-bridge-0.2.1.zip vip-homee-bridge
         working-directory: bridge-plugin
       - name: Upload Bridge ZIP
         uses: actions/upload-artifact@v4
         with:
           name: vip-homee-bridge-0.2.0
-          path: bridge-plugin/dist/vip-homee-bridge-0.2.0.zip
+          path: bridge-plugin/dist/vip-homee-bridge-0.2.1.zip
           if-no-files-found: error
           retention-days: 30
 

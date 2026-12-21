@@ -1,4 +1,4 @@
-# مستندات API — Bridge نسخه ۰.۲.۰ (api_version = 1)
+# مستندات API — Bridge نسخه ۰.۲.۱ (api_version = 1)
 
 پایه: `https://<سایت>/wp-json/vipmanager/v1` — همه‌ی پاسخ‌ها JSON و با `Cache-Control: no-store`.
 خطاها در قالب استاندارد وردپرس‌اند: `{"code": "...", "message": "...", "data": {"status": N}}`.
@@ -145,3 +145,26 @@ customers: { registered: int }
 
 ### مدیریت مستقل مشتریان
 فهرست و صفحه‌ی مستقل مدیریت مشتریان در این نسخه حذف شده است. مجوز `customers.view` حفظ شده، چون کنترل نمایش شماره تماس، ایمیل و نشانی صورتحساب در جزئیات سفارش به آن وابسته است.
+
+## Stage 7 — مدیریت فروشندگان (فقط مدیر)
+
+همه مسیرهای این بخش فقط برای حساب دارای مجوز `users.manage` هستند. رمز عبور در هیچ پاسخ یا لاگ ممیزی برگردانده نمی‌شود.
+
+### GET `/staff` — مجوز `users.manage`
+فهرست حداکثر ۱۰۰ حساب با نقش `vipb_seller` را برمی‌گرداند.
+خروجی: `{items:[{id,username,display_name,email,active,permissions}],count}`.
+
+### POST `/staff` — مجوز `users.manage`
+ساخت حساب فروشنده مستقل.
+ورودی JSON: `username` (حداقل ۳ نویسه)، `display_name` (الزامی)، `email` (اختیاری و یکتا)، `password` (حداقل ۸ نویسه).
+خروجی: `{item:{id,username,display_name,email,active,permissions}}`. مجوزهای پیش‌فرض فروشنده اعمال می‌شوند. رمز عبور هرگز بازگردانده نمی‌شود.
+
+### POST `/staff/{id}/permissions` — مجوز `users.manage`
+ورودی JSON: `{permissions:[...]}`. فقط مجوزهای غیرمدیریتی تعریف‌شده در `RoleMapper` پذیرفته می‌شوند؛ مجوزهای مدیریتی مانند `users.manage`، `settings.manage` و `orders.edit` قابل واگذاری به فروشنده نیستند. پس از تغییر مجوزها، تمام نشست‌های قبلی فروشنده لغو می‌شوند.
+خروجی: `{item:{...}}`.
+
+### POST `/staff/{id}/status` — مجوز `users.manage`
+ورودی JSON: `{active:true|false}`. فعال‌سازی و غیرفعال‌سازی حساب فروشنده؛ نشست‌های قبلی نیز لغو می‌شوند.
+خروجی: `{item:{...}}`.
+
+هر سه مسیر POST زیر قفل فقط‌خواندنی `ReadOnlyGuard` هستند. پیش از استفاده عملی، مدیر باید قفل را آگاهانه و از تنظیمات امن Bridge غیرفعال کند.

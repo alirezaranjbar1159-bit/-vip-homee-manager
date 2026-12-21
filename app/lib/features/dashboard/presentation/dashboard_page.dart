@@ -18,6 +18,7 @@ import '../../orders/presentation/orders_page.dart';
 import '../../orders/presentation/orders_providers.dart';
 import '../../products/presentation/products_page.dart';
 import '../../sales/presentation/in_person_sale_page.dart';
+import '../../staff/presentation/staff_page.dart';
 import '../domain/dashboard_models.dart';
 
 class DashboardPage extends ConsumerWidget {
@@ -99,7 +100,7 @@ class DashboardPage extends ConsumerWidget {
             const SnackBar(content: Text('گزارش تفصیلی فروش در مرحله ۶ اضافه می‌شود.')),
           ),
         ),
-      if (user.can('orders.create_in_person'))
+      if (user.isManager || user.can('orders.create_in_person'))
         _Tile(
           icon: Icons.point_of_sale_outlined,
           label: 'فروش حضوری / تلفنی',
@@ -114,6 +115,14 @@ class DashboardPage extends ConsumerWidget {
           label: 'مدیریت محصولات',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const ProductsPage()),
+          ),
+        ),
+      if (user.can('users.manage'))
+        _Tile(
+          icon: Icons.manage_accounts_outlined,
+          label: 'مدیریت فروشندگان',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const StaffPage()),
           ),
         ),
     ];
