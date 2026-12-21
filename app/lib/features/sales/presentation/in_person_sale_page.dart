@@ -219,6 +219,12 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
 
   Future<void> _add(_SaleProduct p) async {
     if (p.status != 'publish') return;
+    final auth = ref.read(authControllerProvider);
+    final user = auth is Authenticated ? auth.session.user : null;
+    if (p.stockStatus != 'instock' && user != null && !user.isManager && !user.can('products.update_stock')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('برای فروش کالای ناموجود، مجوز مدیریت موجودی لازم است.')));
+      return;
+    }
     if (p.stockStatus != 'instock') {
       final approved = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
         title: const Text('هشدار: کالای ناموجود'),
