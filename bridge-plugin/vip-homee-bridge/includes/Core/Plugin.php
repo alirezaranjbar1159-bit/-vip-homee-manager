@@ -42,8 +42,8 @@ final class Plugin
     /** Capture product quantities before WooCommerce restores cancelled-order stock. */
     public static function capture_cancelled_stock($order_id, $order = null): void
     {
-        $order = $order instanceof \\WC_Order ? $order : wc_get_order((int) $order_id);
-        if (!$order instanceof \\WC_Order) {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order((int) $order_id);
+        if (!$order instanceof \WC_Order) {
             return;
         }
         $snapshot = [];
@@ -64,8 +64,8 @@ final class Plugin
     /** Add a private order note with the actual stock increase/decrease after cancellation. */
     public static function report_cancelled_stock($order_id, $order = null): void
     {
-        $order = $order instanceof \\WC_Order ? $order : wc_get_order((int) $order_id);
-        if (!$order instanceof \\WC_Order) {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order((int) $order_id);
+        if (!$order instanceof \WC_Order) {
             return;
         }
         $snapshot = self::$cancel_stock_before[(int) $order_id] ?? [];
@@ -92,7 +92,7 @@ final class Plugin
                 . ' (قبل: ' . (int) $before['before'] . '، بعد: ' . $after . ')';
         }
         if (count($lines) > 1) {
-            $order->add_order_note(implode("\\n", $lines), false);
+            $order->add_order_note(implode("\n", $lines), false);
         }
     }
 
