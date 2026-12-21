@@ -17,16 +17,10 @@ final class InPersonSalesController
     public static function payment_methods(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () {
-            if (!function_exists('WC') || !WC() || !WC()->payment_gateways()) {
-                return new \WP_Error('vipb_payment_methods_unavailable', 'Payment methods are unavailable.', ['status' => 503]);
-            }
-            $gateways = WC()->payment_gateways()->payment_gateways();
-            $items = [['id' => 'vipb_manual', 'title' => 'پرداخت حضوری (نقدی / کارت‌خوان)']];
-            foreach ($gateways as $id => $gateway) {
-                if ($gateway && $gateway->enabled === 'yes') {
-                    $items[] = ['id' => sanitize_key((string) $id), 'title' => OrderPresenter::text($gateway->get_title(), 100)];
-                }
-            }
+            $items = [
+                ['id' => 'vipb_card_reader', 'title' => 'کارت‌خوان'],
+                ['id' => 'vipb_card_to_card', 'title' => 'کارت به کارت'],
+            ];
             return ApiGuard::ok(['items' => $items], false);
         });
     }
@@ -39,10 +33,7 @@ final class InPersonSalesController
                 return new \WP_Error('vipb_invalid_sale', 'Invalid sale request.', ['status' => 400]);
             }
 
-            $channel = isset($body['channel']) ? sanitize_key((string) $body['channel']) : '';
-            if (!in_array($channel, ['in_store', 'phone'], true)) {
-                return new \WP_Error('vipb_invalid_sale_channel', 'Choose in-store or telephone sale.', ['status' => 400]);
-            }
+            // This workflow is strictly in-person; telephone sales are intentionally not offered.
 
             $rows = $body['items'] ?? null;
             if (!is_array($rows) || count($rows) < 1 || count($rows) > 50) {
@@ -160,18 +151,14 @@ final class InPersonSalesController
                 }
 
                 $methodId = sanitize_key((string) ($body['payment_method'] ?? ''));
-                $gateways = function_exists('WC') && WC() && WC()->payment_gateways()
-                    ? WC()->payment_gateways()->payment_gateways() : [];
-                if ($methodId === 'vipb_manual') {
-                    $order->set_payment_method('vipb_manual');
-                    $order->set_payment_method_title('پرداخت حضوری (نقدی / کارت‌خوان)');
-                } elseif ($methodId !== '' && isset($gateways[$methodId]) && $gateways[$methodId]->enabled === 'yes') {
-                    $order->set_payment_method($gateways[$methodId]);
-                } else {
-                    throw new \InvalidArgumentException('Choose a valid payment method.');
+                $paymentTitles = ['vipb_card_reader' => 'کارت‌خوان', 'vipb_card_to_card' => 'کارت به کارت'];
+                if (!isset($paymentTitles[$methodId])) {
+                    throw new \\InvalidArgumentException('روش پرداخت معتبر نیست.');
                 }
+                $order->set_payment_method($methodId);
+                $order->set_payment_method_title($paymentTitles[$methodId]);
                 $order->set_created_via('vip-homee-manager');
-                $order->update_meta_data('_vipb_sale_channel', $channel);
+                $order->update_meta_data('_vipb_sale_channel', 'in_store');
                 $ctx = Authenticator::context();
                 $sellerId = (int) $ctx['user']->ID;
                 $order->update_meta_data('_vipb_seller_user_id', $sellerId);
@@ -192,7 +179,7 @@ final class InPersonSalesController
                     throw new \RuntimeException('Sale could not be reloaded.');
                 }
                 AuditLogger::log('in_person_sale_created', 'ok', $sellerId, (int) $ctx['session']['id'], [
-                    'order_id' => (int) $order->get_id(), 'channel' => $channel,
+                    'order_id' => (int) $order->get_id(), 'channel' => 'in_store',
                     'item_count' => count($rows), 'paid' => $paid,
                 ]);
                 if ($couponId > 0) {
