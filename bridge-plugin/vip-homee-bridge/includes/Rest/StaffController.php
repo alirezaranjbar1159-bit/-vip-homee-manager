@@ -68,10 +68,10 @@ final class StaffController
             );
         }
 
-        if (strlen($password) < 12) {
+        if (strlen($password) < 8) {
             return new \WP_Error(
                 'vipb_weak_password',
-                'رمز اولیه باید حداقل ۱۲ نویسه داشته باشد.',
+                'رمز اولیه باید حداقل ۸ نویسه داشته باشد.',
                 ['status' => 400]
             );
         }
