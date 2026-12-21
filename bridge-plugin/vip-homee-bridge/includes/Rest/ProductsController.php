@@ -53,6 +53,49 @@ final class ProductsController
         });
     }
 
+    public static function variations(\\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product || !$product->is_type('variable')) {
+                return new \\WP_Error('vipb_not_variable', 'این محصول تنوع قابل انتخاب ندارد.', ['status' => 400]);
+            }
+            $items = [];
+            foreach ($product->get_children() as $variation_id) {
+                $variation = wc_get_product((int) $variation_id);
+                if (!($variation instanceof \\WC_Product_Variation) || !$variation->variation_is_visible()) {
+                    continue;
+                }
+                $labels = [];
+                foreach ($variation->get_attributes() as $key => $value) {
+                    $label = function_exists('wc_attribute_label') ? wc_attribute_label($key, $product) : $key;
+                    $display = (string) $value;
+                    if (taxonomy_exists($key)) {
+                        $term = get_term_by('slug', (string) $value, $key);
+                        if ($term && !is_wp_error($term)) {
+                            $display = (string) $term->name;
+                        }
+                    }
+                    $labels[] = sanitize_text_field($label . ': ' . $display);
+                }
+                $items[] = [
+                    'id' => (int) $variation->get_id(),
+                    'parent_id' => (int) $product->get_id(),
+                    'name' => sanitize_text_field($product->get_name() . ' — ' . implode(' / ', $labels)),
+                    'price' => (string) $variation->get_price(),
+                    'currency' => get_woocommerce_currency(),
+                    'stock_quantity' => $variation->get_stock_quantity() !== null ? (int) $variation->get_stock_quantity() : null,
+                    'manage_stock' => (bool) $variation->get_manage_stock(),
+                    'stock_status' => sanitize_key($variation->get_stock_status()),
+                    'type' => 'variation',
+                    'status' => $variation->variation_is_active() && $variation->variation_is_visible() ? 'publish' : 'private',
+                    'attributes' => $variation->get_attributes(),
+                ];
+            }
+            return ApiGuard::ok(['items' => $items], false);
+        });
+    }
+
     public static function update_price(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
