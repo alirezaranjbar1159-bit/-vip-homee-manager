@@ -464,6 +464,24 @@ namespace {
         (AuditLogger::$calls[0]['result'] ?? '') === 'success'
     );
 
+    // 4b. Internal manager receives all manager capabilities except seller management.
+    reset_staff_state();
+    $seller_id = make_seller();
+    SessionRepository::$result = 1;
+    $internal = StaffController::update_permissions(new StaffRequest([
+        'id' => $seller_id,
+        'permissions' => [],
+        'internal_manager' => true,
+    ]));
+    $internal_role = RoleMapper::resolve(get_user_by('id', $seller_id));
+    check('internal manager mode saves successfully', isset($internal['item']));
+    check('internal manager receives manager role capabilities', is_array($internal_role)
+        && $internal_role['role'] === 'internal_manager'
+        && in_array('settings.manage', $internal_role['permissions'], true));
+    check('internal manager cannot manage sellers', is_array($internal_role)
+        && !in_array('users.manage', $internal_role['permissions'], true));
+    check('internal manager flag is returned in seller payload', ($internal['item']['internal_manager'] ?? false) === true);
+
     // 5. Session revocation failure must disable the seller.
     reset_staff_state();
     $seller_id = make_seller();
