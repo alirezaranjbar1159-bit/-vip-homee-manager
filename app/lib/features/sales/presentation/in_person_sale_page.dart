@@ -14,9 +14,9 @@ import '../../orders/presentation/order_detail_page.dart';
 class _SaleProduct {
   const _SaleProduct({required this.id, required this.name, required this.price,
     required this.currency, required this.stock, required this.manageStock,
-    required this.stockStatus, required this.type});
+    required this.stockStatus, required this.type, required this.status});
   final int id;
-  final String name, price, currency, stockStatus, type;
+  final String name, price, currency, stockStatus, type, status;
   final int? stock;
   final bool manageStock;
 
@@ -29,6 +29,7 @@ class _SaleProduct {
     manageStock: j['manage_stock'] == true,
     stockStatus: (j['stock_status'] ?? '').toString(),
     type: (j['type'] ?? '').toString(),
+    status: (j['status'] ?? 'publish').toString(),
   );
 }
 
@@ -97,7 +98,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       }
       final products = (p['items'] as List).whereType<Map>()
           .map((e) => _SaleProduct.fromJson(Map<String, dynamic>.from(e)))
-          .where((e) => e.id > 0 && e.type != 'variable' && e.type != 'grouped' && e.type != 'external' && e.stockStatus == 'instock')
+          .where((e) => e.id > 0)
           .toList();
       final payments = (m['items'] as List).whereType<Map>().map((e) =>
           _PaymentMethod((e['id'] ?? '').toString(), (e['title'] ?? '').toString()))
@@ -135,7 +136,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       if (data is! Map || data['items'] is! List) throw StateError('Invalid product page');
       final rows = (data['items'] as List).whereType<Map>()
           .map((e) => _SaleProduct.fromJson(Map<String, dynamic>.from(e)))
-          .where((e) => e.id > 0 && e.type != 'variable' && e.type != 'grouped' && e.type != 'external' && e.stockStatus == 'instock')
+          .where((e) => e.id > 0)
           .toList();
       if (mounted) setState(() {
         _products = [..._products, ...rows];
@@ -164,6 +165,10 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   }
 
   void _add(_SaleProduct p) {
+    if (p.status != 'publish' || p.stockStatus != 'instock' || ['variable', 'grouped', 'external'].contains(p.type)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('این محصول فعلاً برای ثبت فروش حضوری قابل انتخاب نیست.')));
+      return;
+    }
     final next = (_cart[p.id] ?? 0) + 1;
     if (p.manageStock && p.stock != null && next > p.stock!) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعداد انتخابی از موجودی سایت بیشتر است.')));
@@ -299,8 +304,11 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
                 for (final p in _products) Card(
                   color: AppColors.surface, child: ListTile(
                     title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('قیمت: ${formatMoney(p.price, p.currency)} • موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}'),
-                    trailing: IconButton(onPressed: _saving ? null : () => _add(p), icon: const Icon(Icons.add_circle, color: AppColors.gold)),
+                    subtitle: Text('قیمت: ${formatMoney(p.price, p.currency)} • موجودی: ${p.stockStatus != 'instock' ? 'ناموجود' : p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}'),
+                    trailing: IconButton(
+                      onPressed: _saving || p.status != 'publish' || p.stockStatus != 'instock' || ['variable', 'grouped', 'external'].contains(p.type) ? null : () => _add(p),
+                      icon: Icon(Icons.add_circle, color: p.status == 'publish' && p.stockStatus == 'instock' && !['variable', 'grouped', 'external'].contains(p.type) ? AppColors.gold : AppColors.textMuted),
+                    ),
                   )),
                 if (_page < _totalPages) ...[
                   const SizedBox(height: 8),
