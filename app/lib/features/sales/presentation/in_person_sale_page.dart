@@ -228,7 +228,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final user = auth is Authenticated ? auth.session.user : null;
-    if (user == null || !user.can('orders.create_in_person')) {
+    if (user == null || (!user.isManager && !user.can('orders.create_in_person'))) {
       return const Scaffold(body: Center(child: Text('دسترسی ثبت فروش حضوری برای این حساب فعال نیست.')));
     }
     return Scaffold(
