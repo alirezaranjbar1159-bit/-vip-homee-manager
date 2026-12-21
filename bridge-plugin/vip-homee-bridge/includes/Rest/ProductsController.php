@@ -78,14 +78,21 @@ final class ProductsController
                     }
                     $labels[] = sanitize_text_field($label . ': ' . $display);
                 }
+                $stockManagerId = method_exists($variation, 'get_stock_managed_by_id')
+                    ? (int) $variation->get_stock_managed_by_id()
+                    : (int) $variation->get_id();
+                $stockManager = $stockManagerId === (int) $variation->get_id()
+                    ? $variation
+                    : wc_get_product($stockManagerId);
+                $stockQuantity = $stockManager instanceof \WC_Product ? $stockManager->get_stock_quantity() : $variation->get_stock_quantity();
                 $items[] = [
                     'id' => (int) $variation->get_id(),
                     'parent_id' => (int) $product->get_id(),
                     'name' => sanitize_text_field($product->get_name() . ' — ' . implode(' / ', $labels)),
                     'price' => (string) $variation->get_price(),
                     'currency' => get_woocommerce_currency(),
-                    'stock_quantity' => $variation->get_stock_quantity() !== null ? (int) $variation->get_stock_quantity() : null,
-                    'manage_stock' => (bool) $variation->get_manage_stock(),
+                    'stock_quantity' => $stockQuantity !== null ? (int) $stockQuantity : null,
+                    'manage_stock' => $stockManager instanceof \\WC_Product ? (bool) $stockManager->get_manage_stock() : (bool) $variation->get_manage_stock(),
                     'stock_status' => sanitize_key($variation->get_stock_status()),
                     'type' => 'variation',
                     'status' => $variation->variation_is_active() && $variation->variation_is_visible() ? 'publish' : 'private',
