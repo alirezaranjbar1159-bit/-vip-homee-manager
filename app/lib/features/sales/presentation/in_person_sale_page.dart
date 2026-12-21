@@ -58,7 +58,10 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
   List<_PaymentMethod> _payments = [];
   final Map<int, int> _cart = {};
   final Map<int, _SaleProduct> _cartProducts = {};
-  String _channel = 'in_store';
+  int _step = 0;
+  int _page = 1;
+  int _totalPages = 1;
+  bool _loadingMore = false;
   String? _paymentMethod;
   bool _paid = true;
   bool _loading = true;
@@ -102,6 +105,8 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       if (mounted) {
         setState(() {
           _products = products; _payments = payments;
+          _page = 1;
+          _totalPages = p['pagination'] is Map ? ((p['pagination']['total_pages'] as num?)?.toInt() ?? 1) : 1;
           _paymentMethod = payments.any((e) => e.id == _paymentMethod) ? _paymentMethod : (payments.isEmpty ? null : payments.first.id);
           _loading = false;
         });
@@ -114,6 +119,35 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       if (mounted) {
         setState(() { _error = 'اطلاعات فروش از سرور معتبر نیست.'; _loading = false; });
       }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || _page >= _totalPages) return;
+    setState(() => _loadingMore = true);
+    try {
+      final nextPage = _page + 1;
+      final response = await _dio.get<dynamic>('/products', queryParameters: {
+        'page': '$nextPage', 'per_page': '50',
+        if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
+      });
+      final data = response.data;
+      if (data is! Map || data['items'] is! List) throw StateError('Invalid product page');
+      final rows = (data['items'] as List).whereType<Map>()
+          .map((e) => _SaleProduct.fromJson(Map<String, dynamic>.from(e)))
+          .where((e) => e.id > 0 && e.type != 'variable' && e.type != 'grouped' && e.type != 'external' && e.stockStatus == 'instock')
+          .toList();
+      if (mounted) setState(() {
+        _products = [..._products, ...rows];
+        _page = nextPage;
+        _totalPages = data['pagination'] is Map ? ((data['pagination']['total_pages'] as num?)?.toInt() ?? _totalPages) : _totalPages;
+      });
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('دریافت ادامه فهرست محصولات انجام نشد.')));
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -163,7 +197,6 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
     setState(() => _saving = true);
     try {
       final response = await _dio.post<dynamic>('/sales/in-person', data: {
-        'channel': _channel,
         'items': _cart.entries.map((e) => {'product_id': e.key, 'quantity': e.value}).toList(),
         'discount': _discount.text.trim(),
         'coupon_code': _coupon.text.trim(),
@@ -232,7 +265,7 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
       return const Scaffold(body: Center(child: Text('دسترسی ثبت فروش حضوری برای این حساب فعال نیست.')));
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('ثبت فروش حضوری و تلفنی'), actions: [
+      appBar: AppBar(title: const Text('ثبت فروش حضوری'), actions: [
         IconButton(onPressed: _loading || _saving ? null : _load, icon: const Icon(Icons.refresh)),
       ]),
       body: _loading
@@ -240,89 +273,116 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
         : _error != null
           ? ErrorView(title: 'آماده‌سازی فروش ناموفق بود', message: _error!, onRetry: _load)
           : ListView(padding: const EdgeInsets.all(16), children: [
-              GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('نوع فروش', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'in_store', label: Text('مراجعه حضوری'), icon: Icon(Icons.storefront_outlined)),
-                    ButtonSegment(value: 'phone', label: Text('تلفنی'), icon: Icon(Icons.call_outlined)),
-                  ],
-                  selected: {_channel},
-                  onSelectionChanged: (v) => setState(() => _channel = v.first),
-                ),
-              ])),
-              const SizedBox(height: 12),
-              const Text('انتخاب کالا از سایت', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              TextField(controller: _search, textInputAction: TextInputAction.search, onSubmitted: (_) => _load(),
-                decoration: InputDecoration(hintText: 'جست‌وجوی محصول', prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.search)))),
-              const SizedBox(height: 8),
-              if (_products.isEmpty) const GoldCard(child: EmptyHint('محصول قابل فروش پیدا نشد.')),
-              for (final p in _products) Card(
-                color: AppColors.surface, child: ListTile(
-                  title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text('قیمت: ${formatMoney(p.price, p.currency)} • موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}'),
-                  trailing: IconButton(onPressed: _saving ? null : () => _add(p), icon: const Icon(Icons.add_circle, color: AppColors.gold)),
-                )),
-              const SizedBox(height: 12),
-              const Text('سبد فروش', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              if (_cart.isEmpty) const GoldCard(child: EmptyHint('هنوز کالایی انتخاب نشده است.')),
-              for (final entry in _cart.entries)
-                if (_product(entry.key) case final p?)
-                  GoldCard(child: Row(children: [
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text(formatMoney(p.price, p.currency), style: const TextStyle(color: AppColors.textMuted)),
-                    ])),
-                    IconButton(onPressed: _saving ? null : () => _quantity(p.id, entry.value - 1), icon: const Icon(Icons.remove_circle_outline)),
-                    Text(toPersianDigits(entry.value), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    IconButton(onPressed: _saving ? null : () => _quantity(p.id, entry.value + 1), icon: const Icon(Icons.add_circle_outline)),
+              Row(children: [
+                for (var i = 0; i < 3; i++) ...[
+                  Expanded(child: Column(children: [
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor: _step >= i ? AppColors.gold : AppColors.surfaceHigh,
+                      child: Text(toPersianDigits('${i + 1}'), style: TextStyle(color: _step >= i ? AppColors.background : AppColors.textMuted, fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(['انتخاب کالا', 'اطلاعات مشتری', 'تخفیف و پرداخت'][i], textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: _step == i ? AppColors.goldLight : AppColors.textMuted)),
                   ])),
-              const SizedBox(height: 12),
-              GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('اطلاعات مشتری (اختیاری)', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                TextField(controller: _firstName, decoration: const InputDecoration(labelText: 'نام')),
-                TextField(controller: _lastName, decoration: const InputDecoration(labelText: 'نام خانوادگی')),
-                TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تماس')),
-                const SizedBox(height: 8),
-                const Text('آدرس را فقط برای سفارش ارسالی وارد کنید.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                TextField(controller: _address, decoration: const InputDecoration(labelText: 'نشانی')),
-                TextField(controller: _city, decoration: const InputDecoration(labelText: 'شهر')),
-                TextField(controller: _postcode, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'کد پستی')),
-              ])),
-              const SizedBox(height: 12),
-              GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('تخفیف و پرداخت', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
-                TextField(controller: _discount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'مبلغ تخفیف (به واحد پول فروشگاه)')),
-                const SizedBox(height: 8),
-                TextField(controller: _coupon, textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(labelText: 'کد تخفیف مشتری (اختیاری)', hintText: 'کد را وارد کنید')),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  key: ValueKey(_paymentMethod),
-                  initialValue: _paymentMethod,
-                  decoration: const InputDecoration(labelText: 'روش پرداخت'),
-                  items: _payments.map((p) => DropdownMenuItem(value: p.id, child: Text(p.title))).toList(),
-                  onChanged: _saving ? null : (v) => setState(() => _paymentMethod = v),
-                ),
-                CheckboxListTile(contentPadding: EdgeInsets.zero, value: _paid, onChanged: _saving ? null : (v) => setState(() => _paid = v ?? false),
-                  title: const Text('مبلغ دریافت شده است'), controlAffinity: ListTileControlAffinity.leading),
-                const Divider(),
-                const Text('مبلغ تخفیف و موجودی پیش از ثبت نهایی در ووکامرس دوباره بررسی می‌شود.', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-              ])),
+                ],
+              ]),
               const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _saving || _cart.isEmpty || _paymentMethod == null ? null : _submit,
-                icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.point_of_sale),
-                label: Text(_saving ? 'در حال ثبت فروش...' : 'ثبت فروش و به‌روزرسانی موجودی'),
-              ),
+              if (_step == 0) ...[
+                const Text('انتخاب کالا از محصولات سایت', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                TextField(controller: _search, textInputAction: TextInputAction.search, onSubmitted: (_) => _load(),
+                  decoration: InputDecoration(hintText: 'جست‌وجوی محصول', prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.search)))),
+                const SizedBox(height: 8),
+                if (_products.isEmpty) const GoldCard(child: EmptyHint('محصول موجود و قابل فروش پیدا نشد.')),
+                for (final p in _products) Card(
+                  color: AppColors.surface, child: ListTile(
+                    title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('قیمت: ${formatMoney(p.price, p.currency)} • موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}'),
+                    trailing: IconButton(onPressed: _saving ? null : () => _add(p), icon: const Icon(Icons.add_circle, color: AppColors.gold)),
+                  )),
+                if (_page < _totalPages) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _loadingMore ? null : _loadMore,
+                    icon: _loadingMore ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.expand_more),
+                    label: Text(_loadingMore ? 'در حال دریافت محصولات...' : 'نمایش محصولات بیشتر (صفحه ${toPersianDigits('${_page + 1}')} از ${toPersianDigits('$_totalPages')})'),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const Text('سبد فروش', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                if (_cart.isEmpty) const GoldCard(child: EmptyHint('هنوز کالایی انتخاب نشده است.')),
+                for (final entry in _cart.entries)
+                  if (_product(entry.key) case final p?)
+                    GoldCard(child: Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Text(formatMoney(p.price, p.currency), style: const TextStyle(color: AppColors.textMuted)),
+                      ])),
+                      IconButton(onPressed: _saving ? null : () => _quantity(p.id, entry.value - 1), icon: const Icon(Icons.remove_circle_outline)),
+                      Text(toPersianDigits(entry.value), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      IconButton(onPressed: _saving ? null : () => _quantity(p.id, entry.value + 1), icon: const Icon(Icons.add_circle_outline)),
+                    ])),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _cart.isEmpty ? null : () => setState(() => _step = 1), child: const Text('ادامه: اطلاعات مشتری')),
+              ],
+              if (_step == 1) ...[
+                GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('اطلاعات مشتری', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _firstName, decoration: const InputDecoration(labelText: 'نام')),
+                  TextField(controller: _lastName, decoration: const InputDecoration(labelText: 'نام خانوادگی')),
+                  TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تماس')),
+                  const SizedBox(height: 8),
+                  const Text('در صورت نیاز به ارسال، نشانی را هم وارد کنید.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  TextField(controller: _address, decoration: const InputDecoration(labelText: 'نشانی')),
+                  TextField(controller: _city, decoration: const InputDecoration(labelText: 'شهر')),
+                  TextField(controller: _postcode, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'کد پستی')),
+                ])),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: () => setState(() => _step = 0), child: const Text('بازگشت به کالاها'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton(onPressed: () => setState(() => _step = 2), child: const Text('ادامه: تخفیف و پرداخت'))),
+                ]),
+              ],
+              if (_step == 2) ...[
+                GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('تخفیف و پرداخت', style: TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                  TextField(controller: _discount, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'مبلغ تخفیف (به واحد پول فروشگاه)')),
+                  const SizedBox(height: 8),
+                  TextField(controller: _coupon, textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(labelText: 'کد تخفیف مشتری (اختیاری)', hintText: 'کد را وارد کنید')),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(_paymentMethod),
+                    initialValue: _paymentMethod,
+                    decoration: const InputDecoration(labelText: 'روش پرداخت'),
+                    items: _payments.map((p) => DropdownMenuItem(value: p.id, child: Text(p.title))).toList(),
+                    onChanged: _saving ? null : (v) => setState(() => _paymentMethod = v),
+                  ),
+                  CheckboxListTile(contentPadding: EdgeInsets.zero, value: _paid, onChanged: _saving ? null : (v) => setState(() => _paid = v ?? false),
+                    title: const Text('مبلغ دریافت شده است'), controlAffinity: ListTileControlAffinity.leading),
+                  const Divider(),
+                  const Text('مبلغ تخفیف و موجودی پیش از ثبت نهایی در ووکامرس دوباره بررسی می‌شود.', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                ])),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Expanded(child: OutlinedButton(onPressed: () => setState(() => _step = 1), child: const Text('بازگشت به اطلاعات مشتری'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton.icon(
+                    onPressed: _saving || _cart.isEmpty || _paymentMethod == null ? null : _submit,
+                    icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.point_of_sale),
+                    label: Text(_saving ? 'در حال ثبت...' : 'ثبت فروش حضوری'),
+                  )),
+                ]),
+              ],
               const SizedBox(height: 24),
             ]),
     );
   }
+}
 }
