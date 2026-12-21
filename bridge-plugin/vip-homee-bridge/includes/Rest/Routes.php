@@ -34,8 +34,7 @@ final class Routes
 
         // Stage 4 - product catalogue and controlled product updates
         self::add('/products', 'GET', [ProductsController::class, 'index'], Authenticator::guard('products.view'));
-        self::add('/products/(?P<id>\\d{1,12})', 'GET', [ProductsController::class, 'variations'], Authenticator::guard('products.view'));
-        self::add('/products/(?P<id>\\\\d{1,12})/variations', 'GET', [ProductsController::class, 'variations'], Authenticator::guard('products.view'));
+        self::add('/products/(?P<id>\\d{1,12})/variations', 'GET', [ProductsController::class, 'variations'], Authenticator::guard('products.view'));
         self::add('/products/(?P<id>\\d{1,12})', 'GET', [ProductsController::class, 'show'], Authenticator::guard('products.view'));
         self::add('/products/(?P<id>\\d{1,12})/price', 'POST', [ProductsController::class, 'update_price'], Authenticator::guard('products.edit'));
         self::add('/products/(?P<id>\\d{1,12})/sale-price', 'POST', [ProductsController::class, 'update_sale_price'], Authenticator::guard('products.edit'));
