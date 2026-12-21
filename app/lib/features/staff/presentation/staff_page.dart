@@ -23,10 +23,10 @@ const _sellerPermissions = <String, String>{
 
 class _Seller {
   const _Seller({required this.id, required this.username, required this.name,
-    required this.email, required this.active, required this.permissions});
+    required this.email, required this.active, required this.internalManager, required this.permissions});
   final int id;
   final String username, name, email;
-  final bool active;
+  final bool active, internalManager;
   final List<String> permissions;
   factory _Seller.fromJson(Map<String, dynamic> j) => _Seller(
     id: (j['id'] as num?)?.toInt() ?? 0,
@@ -34,6 +34,7 @@ class _Seller {
     name: (j['display_name'] ?? '').toString(),
     email: (j['email'] ?? '').toString(),
     active: j['active'] == true,
+    internalManager: j['internal_manager'] == true,
     permissions: (j['permissions'] is List ? j['permissions'] as List : const [])
       .whereType<String>().where(_sellerPermissions.containsKey).toList(),
   );
@@ -95,29 +96,64 @@ class _StaffPageState extends ConsumerState<StaffPage> {
 
   Future<void> _editPermissions(_Seller seller) async {
     final selected = seller.permissions.toSet();
-    final result = await showDialog<List<String>>(context: context, builder: (context) => StatefulBuilder(
+    var internalManager = seller.internalManager;
+    final result = await showDialog<Map<String, dynamic>>(context: context, builder: (context) => StatefulBuilder(
       builder: (context, setDialog) => AlertDialog(
         title: Text('دسترسی‌های ${seller.name}'),
         content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: _sellerPermissions.entries.map((entry) => CheckboxListTile(
-            dense: true, contentPadding: EdgeInsets.zero,
-            title: Text(entry.value, style: const TextStyle(fontSize: 13)),
-            value: selected.contains(entry.key),
-            onChanged: (value) => setDialog(() {
-              if (value == true) { selected.add(entry.key); } else { selected.remove(entry.key); }
-            }),
-          )).toList(),
+          children: [
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: internalManager,
+              title: const Text('مدیر داخلی'),
+              subtitle: const Text('تمام امکانات مدیر به‌جز مدیریت فروشندگان'),
+              onChanged: (value) => setDialog(() => internalManager = value == true),
+            ),
+            if (internalManager)
+              const Padding(padding: EdgeInsets.only(bottom: 8), child: Text(
+                'با فعال بودن این گزینه، همه دسترسی‌های مدیریتی فعال می‌شوند؛ فقط مدیریت فروشندگان در دسترس نیست.',
+                style: TextStyle(color: AppColors.goldLight, fontSize: 12),
+              )),
+            for (final entry in _sellerPermissions.entries)
+              CheckboxListTile(
+                dense: true, contentPadding: EdgeInsets.zero,
+                title: Text(entry.value, style: const TextStyle(fontSize: 13)),
+                value: selected.contains(entry.key),
+                onChanged: internalManager ? null : (value) => setDialog(() {
+                  if (value == true) { selected.add(entry.key); } else { selected.remove(entry.key); }
+                }),
+              ),
+          ],
         ))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
-          FilledButton(onPressed: () => Navigator.pop(context, selected.toList()), child: const Text('ذخیره دسترسی‌ها')),
+          FilledButton(onPressed: () => Navigator.pop(context, {
+            'permissions': selected.toList(), 'internal_manager': internalManager,
+          }), child: const Text('ذخیره دسترسی‌ها')),
         ],
       ),
     ));
     if (result == null) return;
-    await _mutate(() => _dio.post<dynamic>('/staff/${seller.id}/permissions', data: {'permissions': result}),
+    await _mutate(() => _dio.post<dynamic>('/staff/${seller.id}/permissions', data: result),
       'دسترسی‌ها ذخیره شد؛ نشست‌های قبلی فروشنده لغو شدند.');
+  }
+
+  Future<void> _delete(_Seller seller) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('حذف فروشنده'),
+      content: Text('حساب «${seller.name}» برای همیشه حذف شود؟ این کار قابل بازگشت نیست.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('حذف فروشنده'),
+        ),
+      ],
+    ));
+    if (confirmed != true) return;
+    await _mutate(() => _dio.delete<dynamic>('/staff/${seller.id}'), 'حساب فروشنده حذف شد.');
   }
 
   Future<void> _toggle(_Seller seller) async {
@@ -179,7 +215,10 @@ class _StaffPageState extends ConsumerState<StaffPage> {
               ]),
               if (seller.email.isNotEmpty) Text(seller.email, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
               const SizedBox(height: 8),
-              Text('${seller.permissions.length} دسترسی فعال', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              if (seller.internalManager)
+                const Text('مدیر داخلی • همه امکانات مدیر به‌جز مدیریت فروشندگان', style: TextStyle(color: AppColors.goldLight, fontSize: 12))
+              else
+                Text('${seller.permissions.length} دسترسی فعال', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
               const Divider(),
               Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
                 TextButton.icon(onPressed: _busy ? null : () => _editPermissions(seller),
@@ -187,6 +226,9 @@ class _StaffPageState extends ConsumerState<StaffPage> {
                 TextButton.icon(onPressed: _busy ? null : () => _toggle(seller),
                   icon: Icon(seller.active ? Icons.pause_circle_outline : Icons.play_circle_outline),
                   label: Text(seller.active ? 'غیرفعال‌سازی' : 'فعال‌سازی')),
+                TextButton.icon(onPressed: _busy ? null : () => _delete(seller),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                  icon: const Icon(Icons.delete_outline), label: const Text('حذف')),
               ]),
             ]));
           },
