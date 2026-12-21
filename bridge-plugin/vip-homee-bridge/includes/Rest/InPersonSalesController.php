@@ -80,6 +80,7 @@ final class InPersonSalesController
 
             try {
                 $seen = [];
+                $stockQuantitiesByManager = [];
                 $outOfStockOverrides = [];
                 foreach ($rows as $row) {
                     if (!is_array($row)) {
@@ -106,8 +107,21 @@ final class InPersonSalesController
                             throw new \DomainException('برای فروش کالای ناموجود، مجوز مدیریت موجودی لازم است.');
                         }
                     }
-                    if ($product->is_in_stock() && !$product->has_enough_stock($qty)) {
-                        throw new \DomainException('Insufficient stock for: ' . $product->get_name());
+                    if ($product->is_in_stock()) {
+                        $stockManagerId = method_exists($product, 'get_stock_managed_by_id')
+                            ? (int) $product->get_stock_managed_by_id()
+                            : (int) $product->get_id();
+                        $stockManager = wc_get_product($stockManagerId);
+                        if ($stockManager instanceof \WC_Product && $stockManager->get_manage_stock()) {
+                            $requestedForManager = ($stockQuantitiesByManager[$stockManagerId] ?? 0) + $qty;
+                            $availableForManager = $stockManager->get_stock_quantity();
+                            if ($availableForManager !== null && $requestedForManager > (int) $availableForManager) {
+                                throw new \DomainException('Insufficient shared stock for: ' . $product->get_name());
+                            }
+                            $stockQuantitiesByManager[$stockManagerId] = $requestedForManager;
+                        } elseif (!$product->has_enough_stock($qty)) {
+                            throw new \DomainException('Insufficient stock for: ' . $product->get_name());
+                        }
                     }
                     $itemId = $order->add_product($product, $qty);
                     if (!$itemId) {
