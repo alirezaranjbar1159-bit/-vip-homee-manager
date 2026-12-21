@@ -113,7 +113,11 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
 
   _SaleProduct? _product(int id) {
     if (_cartProducts[id] != null) return _cartProducts[id];
-    for (final p in _products) { if (p.id == id) return p; }
+    for (final p in _products) {
+      if (p.id == id) {
+        return p;
+      }
+    }
     return null;
   }
 
@@ -279,7 +283,8 @@ class _InPersonSalePageState extends ConsumerState<InPersonSalePage> {
                   decoration: const InputDecoration(labelText: 'کد تخفیف مشتری (اختیاری)', hintText: 'کد را وارد کنید')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _paymentMethod,
+                  key: ValueKey(_paymentMethod),
+                  initialValue: _paymentMethod,
                   decoration: const InputDecoration(labelText: 'روش پرداخت'),
                   items: _payments.map((p) => DropdownMenuItem(value: p.id, child: Text(p.title))).toList(),
                   onChanged: _saving ? null : (v) => setState(() => _paymentMethod = v),
