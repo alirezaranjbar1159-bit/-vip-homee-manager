@@ -9,7 +9,7 @@ use VipHomee\Bridge\Woo\OrderPresenter;
 defined('ABSPATH') || exit;
 
 /**
- * Creates staff-entered walk-in and telephone sales as native WooCommerce orders.
+ * Creates staff-entered in-person sales as native WooCommerce orders.
  * Stock changes are delegated to WooCommerce order status hooks (HPOS-safe).
  */
 final class InPersonSalesController
