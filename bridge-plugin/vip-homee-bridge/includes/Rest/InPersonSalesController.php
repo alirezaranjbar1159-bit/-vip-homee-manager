@@ -80,6 +80,7 @@ final class InPersonSalesController
 
             try {
                 $seen = [];
+                $outOfStockOverrides = [];
                 foreach ($rows as $row) {
                     if (!is_array($row)) {
                         throw new \InvalidArgumentException('Invalid product line.');
@@ -91,15 +92,28 @@ final class InPersonSalesController
                     }
                     $seen[$id] = true;
                     $product = wc_get_product($id);
-                    if (!($product instanceof \WC_Product) || !$product->is_purchasable() || !$product->is_in_stock()
+                    $allowOutOfStock = !empty($row['allow_out_of_stock']);
+                    if (!($product instanceof \WC_Product) || !$product->is_purchasable()
                         || $product->is_type('variable') || $product->is_type('grouped') || $product->is_type('external')) {
-                        throw new \DomainException('A selected product is unavailable for sale.');
+                        throw new \DomainException('A selected product or variation is unavailable for sale.');
                     }
-                    if (!$product->has_enough_stock($qty)) {
+                    if (!$product->is_in_stock() && !$allowOutOfStock) {
+                        throw new \DomainException('این کالا ناموجود است و برای فروش آن تأیید لازم است: ' . $product->get_name());
+                    }
+                    if ($product->is_in_stock() && !$product->has_enough_stock($qty)) {
                         throw new \DomainException('Insufficient stock for: ' . $product->get_name());
                     }
-                    if (!$order->add_product($product, $qty)) {
+                    $itemId = $order->add_product($product, $qty);
+                    if (!$itemId) {
                         throw new \RuntimeException('Could not add a product to the sale.');
+                    }
+                    if (!$product->is_in_stock() && $allowOutOfStock) {
+                        $item = $order->get_item($itemId);
+                        if ($item) {
+                            $item->add_meta_data('_vipb_out_of_stock_override', 'yes', true);
+                            $item->save();
+                        }
+                        $outOfStockOverrides[] = $product->get_name() . ' (' . $qty . ' عدد)';
                     }
                 }
 
@@ -164,6 +178,9 @@ final class InPersonSalesController
                 $order->update_meta_data('_vipb_in_person_sale', 'yes');
                 $order->calculate_totals(true);
                 $order->save();
+                if ($outOfStockOverrides) {
+                    $order->add_order_note('فروش حضوری کالای ناموجود با تأیید کاربر ثبت‌کننده: ' . implode('، ', $outOfStockOverrides), false);
+                }
 
                 $paid = !empty($body['paid']);
                 if ($paid) {
@@ -180,6 +197,7 @@ final class InPersonSalesController
                 AuditLogger::log('in_person_sale_created', 'ok', $sellerId, (int) $ctx['session']['id'], [
                     'order_id' => (int) $order->get_id(), 'channel' => 'in_store',
                     'item_count' => count($rows), 'paid' => $paid,
+                    'out_of_stock_override_count' => count($outOfStockOverrides),
                 ]);
                 if ($couponId > 0) {
                     update_post_meta($couponId, '_vipb_single_use_order_id', (int) $order->get_id());
