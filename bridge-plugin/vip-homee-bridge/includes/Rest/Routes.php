@@ -45,6 +45,7 @@ final class Routes
         self::add('/staff', 'POST', [StaffController::class, 'create'], Authenticator::guard('users.manage'));
         self::add('/staff/(?P<id>\\d{1,12})/permissions', 'POST', [StaffController::class, 'update_permissions'], Authenticator::guard('users.manage'));
         self::add('/staff/(?P<id>\\d{1,12})/status', 'POST', [StaffController::class, 'update_status'], Authenticator::guard('users.manage'));
+        self::add('/staff/(?P<id>\\d{1,12})', 'DELETE', [StaffController::class, 'delete'], Authenticator::guard('users.manage'));
 
         // Stage 5 - staff-entered in-person and telephone sales.
         self::add('/sales/payment-methods', 'GET', [InPersonSalesController::class, 'payment_methods'], Authenticator::guard('orders.create_in_person'));
