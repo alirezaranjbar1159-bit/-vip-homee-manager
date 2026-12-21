@@ -449,25 +449,25 @@ final class StaffController
     {
         $user_id = absint($request->get_param('id'));
         $user = get_user_by('id', $user_id);
-        if (!$user instanceof \\WP_User || !in_array('vipb_seller', (array) $user->roles, true)) {
-            return new \\WP_Error('vipb_seller_not_found', 'فروشنده موردنظر پیدا نشد.', ['status' => 404]);
+        if (!$user instanceof \WP_User || !in_array('vipb_seller', (array) $user->roles, true)) {
+            return new \WP_Error('vipb_seller_not_found', 'فروشنده موردنظر پیدا نشد.', ['status' => 404]);
         }
         try {
             $revoked = SessionRepository::revoke_all_for_user($user_id, time());
             if ($revoked === null) {
-                return new \\WP_Error('vipb_seller_delete_session_error', 'نشست‌های فروشنده لغو نشدند؛ حذف انجام نشد.', ['status' => 500]);
+                return new \WP_Error('vipb_seller_delete_session_error', 'نشست‌های فروشنده لغو نشدند؛ حذف انجام نشد.', ['status' => 500]);
             }
             if (!function_exists('wp_delete_user')) {
                 require_once ABSPATH . 'wp-admin/includes/user.php';
             }
             $deleted = wp_delete_user($user_id);
             if (!$deleted || get_user_by('id', $user_id)) {
-                return new \\WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده تأیید نشد.', ['status' => 500]);
+                return new \WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده تأیید نشد.', ['status' => 500]);
             }
             self::audit('seller_deleted', $user_id, ['sessions_revoked' => $revoked]);
             return rest_ensure_response(['deleted' => true, 'seller_id' => $user_id]);
-        } catch (\\Throwable $e) {
-            return new \\WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده انجام نشد.', ['status' => 500]);
+        } catch (\Throwable $e) {
+            return new \WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده انجام نشد.', ['status' => 500]);
         }
     }
 
