@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('28 routes registered (7 auth/core + 1 dashboard + 6 order + 7 product + 2 sales + 5 staff routes)', count($reg) === 28);
+    check('31 routes registered (7 auth/core + 1 dashboard + 6 order + 3 customer + 7 product + 2 sales + 5 staff routes)', count($reg) === 31);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -155,7 +155,7 @@ namespace {
     })) === 11);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 28);
+    })) === 31);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
@@ -164,9 +164,20 @@ namespace {
         return ($r['path'] === '/sales/payment-methods' && $r['methods'] === 'GET' && !$r['guarded'])
             || ($r['path'] === '/sales/in-person' && $r['methods'] === 'POST' && $r['guarded']);
     })) === 2);
-    check('standalone customer-directory routes are removed', count(array_filter($reg, static function ($r) {
+    $customerRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/customers') === 0;
-    })) === 0);
+    }));
+    check('three customer directory/profile/order routes are registered', count($customerRoutes) === 3);
+    check('customer routes use the expected endpoint patterns', count(array_filter($customerRoutes, static function ($r) {
+        return in_array($r['path'], [
+            '/customers',
+            '/customers/(?P<id>\\d{1,12})',
+            '/customers/(?P<id>\\d{1,12})/orders',
+        ], true);
+    })) === 3);
+    check('customer routes are read-only GET endpoints', count(array_filter($customerRoutes, static function ($r) {
+        return $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 3);
 
     $staffRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/staff') === 0;
