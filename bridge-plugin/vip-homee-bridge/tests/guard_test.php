@@ -171,8 +171,8 @@ namespace {
     check('customer routes use the expected endpoint patterns', count(array_filter($customerRoutes, static function ($r) {
         return in_array($r['path'], [
             '/customers',
-            '/customers/(?P<id>\\d{1,12})',
-            '/customers/(?P<id>\\d{1,12})/orders',
+            '/customers/(?P<id>c_[a-f0-9]{32})',
+            '/customers/(?P<id>c_[a-f0-9]{32})/orders',
         ], true);
     })) === 3);
     check('customer routes are read-only GET endpoints', count(array_filter($customerRoutes, static function ($r) {

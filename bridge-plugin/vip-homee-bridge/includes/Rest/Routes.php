@@ -29,7 +29,7 @@ final class Routes
         self::add('/orders', 'GET', [OrdersController::class, 'index'], Authenticator::guard('orders.view'));
         self::add('/orders/statuses', 'GET', [OrdersController::class, 'statuses'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/status', 'POST', [OrdersController::class, 'update_status'], Authenticator::guard('orders.update_status'));
-        self::add('/orders/(?P<id>c_[a-f0-9]{32})/notes', 'GET', [OrdersController::class, 'notes'], Authenticator::guard('orders.view'));
+        self::add('/orders/(?P<id>\d{1,12})/notes', 'GET', [OrdersController::class, 'notes'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/notes', 'POST', [OrdersController::class, 'add_private_note'], Authenticator::guard('orders.add_note'));
 
         // Customer management - registered WooCommerce customers and purchase history.
