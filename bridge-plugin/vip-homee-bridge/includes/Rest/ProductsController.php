@@ -28,9 +28,6 @@ final class ProductsController
                 'return' => 'objects',
             ];
             if ($search !== '') {
-                $args['s'] = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
-            }
-            if ($search !== '') {
                 // Search only product titles and SKUs; do not match descriptions or page content.
                 global $wpdb;
                 $like = '%' . $wpdb->esc_like($search) . '%';
@@ -57,7 +54,7 @@ final class ProductsController
                 $products = [];
                 foreach ($ids as $id) {
                     $product = wc_get_product((int) $id);
-                    if ($product instanceof \\WC_Product) {
+                    if ($product instanceof \WC_Product) {
                         $products[] = $product;
                     }
                 }
@@ -71,7 +68,7 @@ final class ProductsController
 
             $items = [];
             foreach ($products as $product) {
-                if ($product instanceof \\WC_Product) {
+                if ($product instanceof \WC_Product) {
                     $items[] = self::present($product);
                 }
             }
