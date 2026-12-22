@@ -125,7 +125,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         if (!_loading && _error == null)
           Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
             child: Align(alignment: Alignment.centerRight,
-              child: Text('${toPersianDigits(_total)} مشتری ثبت‌شده', style: const TextStyle(color: AppColors.textMuted)))),
+              child: Text('${toPersianDigits(_total)} مشتری', style: const TextStyle(color: AppColors.textMuted)))),
         Expanded(
           child: _loading && _items.isEmpty
             ? const LoadingView(message: 'در حال دریافت مشتریان...')
@@ -154,7 +154,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(18),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => CustomerProfilePage(customerId: _int(item['id'])))),
+                              builder: (_) => CustomerProfilePage(customerId: _str(item['id'])))),
                             child: GoldCard(child: Row(children: [
                               CircleAvatar(backgroundColor: AppColors.surfaceHigh,
                                 child: Text(name.isEmpty ? '?' : name.characters.first,
@@ -181,7 +181,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
 
 class CustomerProfilePage extends ConsumerStatefulWidget {
   const CustomerProfilePage({super.key, required this.customerId});
-  final int customerId;
+  final String customerId;
   @override
   ConsumerState<CustomerProfilePage> createState() => _CustomerProfilePageState();
 }
@@ -254,7 +254,8 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
             if (_str(c['phone']).isNotEmpty) _info(Icons.phone_outlined, _str(c['phone'])),
             if (_str(c['email']).isNotEmpty) _info(Icons.email_outlined, _str(c['email'])),
             if (_str(c['city']).isNotEmpty) _info(Icons.location_city_outlined, _str(c['city'])),
-            _info(Icons.calendar_today_outlined, 'عضویت: ${formatJalaliDate(_str(c['date_registered']))}'),
+            if (_str(c['date_registered']).isNotEmpty) _info(Icons.calendar_today_outlined, 'عضویت: ${formatJalaliDate(_str(c['date_registered']))}'),
+            _info(Icons.person_outline, _str(c['customer_type']) == 'registered' ? 'دارای حساب کاربری' : 'خریدار مهمان / سفارش حضوری'),
             const Divider(height: 24),
             Row(children: [
               Expanded(child: _metric('تعداد سفارش', toPersianDigits(_int(c['orders_count'])))),

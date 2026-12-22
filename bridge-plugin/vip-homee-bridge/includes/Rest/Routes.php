@@ -29,29 +29,29 @@ final class Routes
         self::add('/orders', 'GET', [OrdersController::class, 'index'], Authenticator::guard('orders.view'));
         self::add('/orders/statuses', 'GET', [OrdersController::class, 'statuses'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/status', 'POST', [OrdersController::class, 'update_status'], Authenticator::guard('orders.update_status'));
-        self::add('/orders/(?P<id>\\d{1,12})/notes', 'GET', [OrdersController::class, 'notes'], Authenticator::guard('orders.view'));
+        self::add('/orders/(?P<id>c_[a-f0-9]{32})/notes', 'GET', [OrdersController::class, 'notes'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/notes', 'POST', [OrdersController::class, 'add_private_note'], Authenticator::guard('orders.add_note'));
 
         // Customer management - registered WooCommerce customers and purchase history.
         self::add('/customers', 'GET', [CustomersController::class, 'index'], Authenticator::guard('customers.view'));
-        self::add('/customers/(?P<id>\\d{1,12})', 'GET', [CustomersController::class, 'show'], Authenticator::guard('customers.view'));
-        self::add('/customers/(?P<id>\\d{1,12})/orders', 'GET', [CustomersController::class, 'orders'], Authenticator::guard('customers.view'));
+        self::add('/customers/(?P<id>c_[a-f0-9]{32})', 'GET', [CustomersController::class, 'show'], Authenticator::guard('customers.view'));
+        self::add('/customers/(?P<id>c_[a-f0-9]{32})/orders', 'GET', [CustomersController::class, 'orders'], Authenticator::guard('customers.view'));
 
         // Stage 4 - product catalogue and controlled product updates
         self::add('/products', 'GET', [ProductsController::class, 'index'], Authenticator::guard('products.view'));
-        self::add('/products/(?P<id>\\d{1,12})/variations', 'GET', [ProductsController::class, 'variations'], Authenticator::guard('products.view'));
-        self::add('/products/(?P<id>\\d{1,12})', 'GET', [ProductsController::class, 'show'], Authenticator::guard('products.view'));
-        self::add('/products/(?P<id>\\d{1,12})/price', 'POST', [ProductsController::class, 'update_price'], Authenticator::guard('products.edit'));
-        self::add('/products/(?P<id>\\d{1,12})/sale-price', 'POST', [ProductsController::class, 'update_sale_price'], Authenticator::guard('products.edit'));
-        self::add('/products/(?P<id>\\d{1,12})/stock', 'POST', [ProductsController::class, 'update_stock'], Authenticator::guard('products.update_stock'));
-        self::add('/products/(?P<id>\\d{1,12})/status', 'POST', [ProductsController::class, 'update_status'], Authenticator::guard('products.edit'));
+        self::add('/products/(?P<id>c_[a-f0-9]{32})/variations', 'GET', [ProductsController::class, 'variations'], Authenticator::guard('products.view'));
+        self::add('/products/(?P<id>c_[a-f0-9]{32})', 'GET', [ProductsController::class, 'show'], Authenticator::guard('products.view'));
+        self::add('/products/(?P<id>c_[a-f0-9]{32})/price', 'POST', [ProductsController::class, 'update_price'], Authenticator::guard('products.edit'));
+        self::add('/products/(?P<id>c_[a-f0-9]{32})/sale-price', 'POST', [ProductsController::class, 'update_sale_price'], Authenticator::guard('products.edit'));
+        self::add('/products/(?P<id>c_[a-f0-9]{32})/stock', 'POST', [ProductsController::class, 'update_stock'], Authenticator::guard('products.update_stock'));
+        self::add('/products/(?P<id>c_[a-f0-9]{32})/status', 'POST', [ProductsController::class, 'update_status'], Authenticator::guard('products.edit'));
         self::add('/orders/(?P<id>\d{1,12})', 'GET', [OrdersController::class, 'show'], Authenticator::guard('orders.view'));
         // Stage 7 - seller management.
         self::add('/staff', 'GET', [StaffController::class, 'index'], Authenticator::guard('users.manage'));
         self::add('/staff', 'POST', [StaffController::class, 'create'], Authenticator::guard('users.manage'));
-        self::add('/staff/(?P<id>\\d{1,12})/permissions', 'POST', [StaffController::class, 'update_permissions'], Authenticator::guard('users.manage'));
-        self::add('/staff/(?P<id>\\d{1,12})/status', 'POST', [StaffController::class, 'update_status'], Authenticator::guard('users.manage'));
-        self::add('/staff/(?P<id>\\d{1,12})', 'DELETE', [StaffController::class, 'delete'], Authenticator::guard('users.manage'));
+        self::add('/staff/(?P<id>c_[a-f0-9]{32})/permissions', 'POST', [StaffController::class, 'update_permissions'], Authenticator::guard('users.manage'));
+        self::add('/staff/(?P<id>c_[a-f0-9]{32})/status', 'POST', [StaffController::class, 'update_status'], Authenticator::guard('users.manage'));
+        self::add('/staff/(?P<id>c_[a-f0-9]{32})', 'DELETE', [StaffController::class, 'delete'], Authenticator::guard('users.manage'));
 
         // Stage 5 - staff-entered in-person sales.
         self::add('/sales/payment-methods', 'GET', [InPersonSalesController::class, 'payment_methods'], Authenticator::guard('orders.create_in_person'));
