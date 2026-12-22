@@ -34,7 +34,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   final _scroll = ScrollController();
   Timer? _debounce;
   List<Map<String, dynamic>> _items = [];
-  int _page = 0, _totalPages = 0, _request = 0;
+  int _page = 0, _total = 0, _totalPages = 0, _request = 0;
   bool _loading = true, _more = false;
   ApiError? _error;
 
@@ -77,6 +77,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         final rows = _list(data['items']);
         _items = reset ? rows : [..._items, ...rows];
         _page = _int(pagination['page']);
+        _total = _int(pagination['total']);
         _totalPages = _int(pagination['total_pages']);
         _loading = false;
         _more = false;
