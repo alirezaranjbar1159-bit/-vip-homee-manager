@@ -1,9 +1,6 @@
 <?php
-namespace VipHomee\\Bridge\\Rest;
+namespace VipHomee\Bridge\Rest;
 
-use VipHomee\\Bridge\\Auth\\Authenticator;
-use VipHomee\\Bridge\\Audit\\AuditLogger;
-use VipHomee\\Bridge\\Core\\Cache;
 
 defined('ABSPATH') || exit;
 
@@ -18,7 +15,7 @@ final class CustomersController
     const MAX_PER_PAGE = 50;
 
     /** GET /customers - paginated customer directory. */
-    public static function index(\\WP_REST_Request $request)
+    public static function index(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $params = $request->get_query_params();
@@ -27,7 +24,7 @@ final class CustomersController
             $search = isset($params['search']) && is_scalar($params['search'])
                 ? sanitize_text_field((string) $params['search']) : '';
             if ($page === null || $per_page === null || strlen($search) > 100) {
-                return new \\WP_Error('vipb_invalid_request', 'Invalid customer directory query.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_request', 'Invalid customer directory query.', ['status' => 400]);
             }
 
             $search = trim($search);
@@ -53,13 +50,13 @@ final class CustomersController
                 }
             }
 
-            $query = new \\WP_User_Query($query_args);
+            $query = new \WP_User_Query($query_args);
             $items = [];
             foreach ((array) $query->get_results() as $user) {
-                if (!$user instanceof \\WP_User) {
+                if (!$user instanceof \WP_User) {
                     continue;
                 }
-                $customer = new \\WC_Customer((int) $user->ID);
+                $customer = new \WC_Customer((int) $user->ID);
                 $items[] = self::present($customer, $user);
             }
 
@@ -76,18 +73,18 @@ final class CustomersController
     }
 
     /** GET /customers/{id} - customer profile and purchase summary. */
-    public static function show(\\WP_REST_Request $request)
+    public static function show(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $id = self::positive_int($request->get_param('id'), 1, PHP_INT_MAX);
             if ($id === null) {
-                return new \\WP_Error('vipb_invalid_request', 'Invalid customer id.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_request', 'Invalid customer id.', ['status' => 400]);
             }
             $user = get_user_by('id', $id);
-            if (!$user instanceof \\WP_User || !in_array('customer', (array) $user->roles, true)) {
-                return new \\WP_Error('vipb_not_found', 'Customer not found.', ['status' => 404]);
+            if (!$user instanceof \WP_User || !in_array('customer', (array) $user->roles, true)) {
+                return new \WP_Error('vipb_not_found', 'Customer not found.', ['status' => 404]);
             }
-            $customer = new \\WC_Customer($id);
+            $customer = new \WC_Customer($id);
             $profile = self::present($customer, $user);
             $orders = wc_get_orders([
                 'type' => 'shop_order',
@@ -100,7 +97,7 @@ final class CustomersController
             ]);
             $recent = [];
             foreach ((array) $orders as $order) {
-                if (!$order instanceof \\WC_Order) {
+                if (!$order instanceof \WC_Order) {
                     continue;
                 }
                 $recent[] = [
@@ -123,7 +120,7 @@ final class CustomersController
     }
 
     /** GET /customers/{id}/orders - paginated purchase history. */
-    public static function orders(\\WP_REST_Request $request)
+    public static function orders(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
             $id = self::positive_int($request->get_param('id'), 1, PHP_INT_MAX);
@@ -131,11 +128,11 @@ final class CustomersController
             $page = self::positive_int($params['page'] ?? 1, 1, 10000);
             $per_page = self::positive_int($params['per_page'] ?? 20, 1, self::MAX_PER_PAGE);
             if ($id === null || $page === null || $per_page === null) {
-                return new \\WP_Error('vipb_invalid_request', 'Invalid customer order history query.', ['status' => 400]);
+                return new \WP_Error('vipb_invalid_request', 'Invalid customer order history query.', ['status' => 400]);
             }
             $user = get_user_by('id', $id);
-            if (!$user instanceof \\WP_User || !in_array('customer', (array) $user->roles, true)) {
-                return new \\WP_Error('vipb_not_found', 'Customer not found.', ['status' => 404]);
+            if (!$user instanceof \WP_User || !in_array('customer', (array) $user->roles, true)) {
+                return new \WP_Error('vipb_not_found', 'Customer not found.', ['status' => 404]);
             }
             $result = wc_get_orders([
                 'type' => 'shop_order',
@@ -148,7 +145,7 @@ final class CustomersController
             ]);
             $items = [];
             foreach ((array) $result->orders as $order) {
-                if (!$order instanceof \\WC_Order) {
+                if (!$order instanceof \WC_Order) {
                     continue;
                 }
                 $items[] = [
@@ -174,7 +171,7 @@ final class CustomersController
         });
     }
 
-    private static function present(\\WC_Customer $customer, \\WP_User $user): array
+    private static function present(\WC_Customer $customer, \WP_User $user): array
     {
         $first = (string) $customer->get_first_name();
         $last = (string) $customer->get_last_name();
@@ -196,7 +193,7 @@ final class CustomersController
 
     private static function positive_int($value, int $min, int $max): ?int
     {
-        if (!is_scalar($value) || !preg_match('/^\\d{1,12}$/', (string) $value)) {
+        if (!is_scalar($value) || !preg_match('/^\d{1,12}$/', (string) $value)) {
             return null;
         }
         $number = (int) $value;
