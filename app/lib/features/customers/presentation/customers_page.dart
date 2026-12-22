@@ -34,7 +34,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   final _scroll = ScrollController();
   Timer? _debounce;
   List<Map<String, dynamic>> _items = [];
-  int _page = 0, _totalPages = 0, _total = 0, _request = 0;
+  int _page = 0, _totalPages = 0, _request = 0;
   bool _loading = true, _more = false;
   ApiError? _error;
 
@@ -66,7 +66,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     if (mounted) setState(() { if (reset) { _loading = true; _error = null; } else { _more = true; } });
     try {
       final response = await ref.read(customersDioProvider).get<dynamic>('/customers', queryParameters: {
-        'page': reset ? '1' : '\${_page + 1}',
+        'page': reset ? '1' : '${_page + 1}',
         'per_page': '20',
         if (_search.text.trim().isNotEmpty) 'search': _search.text.trim(),
       });
@@ -78,7 +78,6 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         _items = reset ? rows : [..._items, ...rows];
         _page = _int(pagination['page']);
         _totalPages = _int(pagination['total_pages']);
-        _total = _int(pagination['total']);
         _loading = false;
         _more = false;
         _error = null;
@@ -125,7 +124,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         if (!_loading && _error == null)
           Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
             child: Align(alignment: Alignment.centerRight,
-              child: Text('\${toPersianDigits(_total)} مشتری ثبت‌شده', style: const TextStyle(color: AppColors.textMuted)))),
+              child: Text('${toPersianDigits(_total)} مشتری ثبت‌شده', style: const TextStyle(color: AppColors.textMuted)))),
         Expanded(
           child: _loading && _items.isEmpty
             ? const LoadingView(message: 'در حال دریافت مشتریان...')
@@ -201,8 +200,8 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
     try {
       final dio = ref.read(customersDioProvider);
       final results = await Future.wait([
-        dio.get<dynamic>('/customers/\${widget.customerId}'),
-        dio.get<dynamic>('/customers/\${widget.customerId}/orders', queryParameters: {'page': '1', 'per_page': '20'}),
+        dio.get<dynamic>('/customers/${widget.customerId}'),
+        dio.get<dynamic>('/customers/${widget.customerId}/orders', queryParameters: {'page': '1', 'per_page': '20'}),
       ]);
       final customer = _obj(_obj(results[0].data)['customer']);
       final history = _obj(results[1].data);
@@ -223,8 +222,8 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
     setState(() => _more = true);
     try {
       final response = await ref.read(customersDioProvider).get<dynamic>(
-        '/customers/\${widget.customerId}/orders',
-        queryParameters: {'page': '\${_page + 1}', 'per_page': '20'},
+        '/customers/${widget.customerId}/orders',
+        queryParameters: {'page': '${_page + 1}', 'per_page': '20'},
       );
       final data = _obj(response.data);
       final pagination = _obj(data['pagination']);
@@ -254,7 +253,7 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
             if (_str(c['phone']).isNotEmpty) _info(Icons.phone_outlined, _str(c['phone'])),
             if (_str(c['email']).isNotEmpty) _info(Icons.email_outlined, _str(c['email'])),
             if (_str(c['city']).isNotEmpty) _info(Icons.location_city_outlined, _str(c['city'])),
-            _info(Icons.calendar_today_outlined, 'عضویت: \${formatJalaliDate(_str(c['date_registered']))}'),
+            _info(Icons.calendar_today_outlined, 'عضویت: ${formatJalaliDate(_str(c['date_registered']))}'),
             const Divider(height: 24),
             Row(children: [
               Expanded(child: _metric('تعداد سفارش', toPersianDigits(_int(c['orders_count'])))),
@@ -268,14 +267,14 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
           for (final order in _orders) ...[
             GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text('سفارش #\${toPersianDigits(_str(order['number']))}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                Expanded(child: Text('سفارش #${toPersianDigits(_str(order['number']))}', style: const TextStyle(fontWeight: FontWeight.w700))),
                 Text(_str(order['status_label']), style: const TextStyle(color: AppColors.gold)),
               ]),
               const SizedBox(height: 6),
               Text(formatJalaliDateTime(_str(order['date_created'])), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
               const SizedBox(height: 6),
               Row(children: [
-                Expanded(child: Text('\${toPersianDigits(_int(order["items_count"]))} قلم', style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
+                Expanded(child: Text('${toPersianDigits(_int(order["items_count"]))} قلم', style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
                 Text(formatMoney(_str(order['total']), _str(order['currency'])), style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
             ])),
