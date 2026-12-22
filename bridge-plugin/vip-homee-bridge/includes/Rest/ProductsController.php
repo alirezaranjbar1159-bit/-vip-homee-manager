@@ -92,7 +92,7 @@ final class ProductsController
                     'price' => (string) $variation->get_price(),
                     'currency' => get_woocommerce_currency(),
                     'stock_quantity' => $stockQuantity !== null ? (int) $stockQuantity : null,
-                    'manage_stock' => $stockManager instanceof \\WC_Product ? (bool) $stockManager->get_manage_stock() : (bool) $variation->get_manage_stock(),
+                    'manage_stock' => $stockManager instanceof \WC_Product ? (bool) $stockManager->get_manage_stock() : (bool) $variation->get_manage_stock(),
                     'stock_status' => sanitize_key($variation->get_stock_status()),
                     'type' => 'variation',
                     'status' => $variation->variation_is_active() && $variation->variation_is_visible() ? 'publish' : 'private',
