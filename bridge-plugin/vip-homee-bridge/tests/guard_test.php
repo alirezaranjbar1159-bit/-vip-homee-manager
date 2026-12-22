@@ -168,7 +168,7 @@ namespace {
         return strpos($r['path'], '/customers') === 0;
     }));
     check('three customer directory/profile/order routes are registered', count($customerRoutes) === 3);
-    check('customer routes use the expected endpoint patterns', count(array_filter($customerRoutes, static function ($r) {
+    check('customer routes use stable opaque customer identity patterns', count(array_filter($customerRoutes, static function ($r) {
         return in_array($r['path'], [
             '/customers',
             '/customers/(?P<id>c_[a-f0-9]{32})',
@@ -190,6 +190,9 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && $r['guarded'];
     })) === 4);
     check('staff route count is exactly five', count($staffRoutes) === 5);
+    check('staff mutation routes use numeric WordPress user IDs', count(array_filter($staffRoutes, static function ($r) { return strpos($r['path'], '/staff/(?P<id>\\d{1,12})') === 0; })) === 3);
+    $productRoutes = array_values(array_filter($reg, static function ($r) { return strpos($r['path'], '/products') === 0; }));
+    check('product detail and mutation routes use numeric WooCommerce product IDs', count(array_filter($productRoutes, static function ($r) { return strpos($r['path'], '/products/(?P<id>\\d{1,12})') === 0; })) === 6);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];
