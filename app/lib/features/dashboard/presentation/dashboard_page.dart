@@ -11,6 +11,7 @@ import '../../../core/widgets/gold_card.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/domain/session.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../customers/presentation/customers_page.dart';
 import '../../orders/domain/order_models.dart';
 import '../../orders/presentation/order_status.dart';
 import '../../orders/presentation/order_tile.dart';
@@ -115,6 +116,14 @@ class DashboardPage extends ConsumerWidget {
           label: 'مدیریت محصولات',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const ProductsPage()),
+          ),
+        ),
+      if (user.isManager || user.can('customers.view'))
+        _Tile(
+          icon: Icons.people_alt_outlined,
+          label: 'مدیریت مشتریان',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const CustomersPage()),
           ),
         ),
       if (user.can('users.manage'))
