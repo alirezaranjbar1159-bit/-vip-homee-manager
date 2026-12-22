@@ -17,7 +17,8 @@ final class ProductsController
         return ApiGuard::run($request, static function () use ($request) {
             $page = max(1, min(10000, absint($request->get_param('page') ?: 1)));
             $per_page = max(1, min(self::MAX_PER_PAGE, absint($request->get_param('per_page') ?: 20)));
-            $search = sanitize_text_field((string) $request->get_param('search'));
+            $raw_search = sanitize_text_field((string) $request->get_param('search'));
+            $search = function_exists('mb_substr') ? mb_substr($raw_search, 0, 100) : substr($raw_search, 0, 100);
             $args = [
                 'status' => ['publish', 'private', 'draft'],
                 'limit' => $per_page,
