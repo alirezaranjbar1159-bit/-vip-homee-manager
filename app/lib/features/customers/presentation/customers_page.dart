@@ -275,7 +275,7 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
               Text(formatJalaliDateTime(_str(order['date_created'])), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
               const SizedBox(height: 6),
               Row(children: [
-                Expanded(child: Text('\${toPersianDigits(_int(order['items_count']))} قلم', style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
+                Expanded(child: Text('\${toPersianDigits(_int(order["items_count"]))} قلم', style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
                 Text(formatMoney(_str(order['total']), _str(order['currency'])), style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
             ])),
