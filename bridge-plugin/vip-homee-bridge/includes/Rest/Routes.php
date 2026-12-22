@@ -32,6 +32,11 @@ final class Routes
         self::add('/orders/(?P<id>\\d{1,12})/notes', 'GET', [OrdersController::class, 'notes'], Authenticator::guard('orders.view'));
         self::add('/orders/(?P<id>\d{1,12})/notes', 'POST', [OrdersController::class, 'add_private_note'], Authenticator::guard('orders.add_note'));
 
+        // Customer management - registered WooCommerce customers and purchase history.
+        self::add('/customers', 'GET', [CustomersController::class, 'index'], Authenticator::guard('customers.view'));
+        self::add('/customers/(?P<id>\\\\d{1,12})', 'GET', [CustomersController::class, 'show'], Authenticator::guard('customers.view'));
+        self::add('/customers/(?P<id>\\\\d{1,12})/orders', 'GET', [CustomersController::class, 'orders'], Authenticator::guard('customers.view'));
+
         // Stage 4 - product catalogue and controlled product updates
         self::add('/products', 'GET', [ProductsController::class, 'index'], Authenticator::guard('products.view'));
         self::add('/products/(?P<id>\\d{1,12})/variations', 'GET', [ProductsController::class, 'variations'], Authenticator::guard('products.view'));
