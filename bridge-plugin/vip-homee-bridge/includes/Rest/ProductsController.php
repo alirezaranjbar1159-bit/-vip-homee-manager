@@ -30,16 +30,54 @@ final class ProductsController
             if ($search !== '') {
                 $args['s'] = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
             }
-            $result = wc_get_products($args);
+            if ($search !== '') {
+                // Search only product titles and SKUs; do not match descriptions or page content.
+                global $wpdb;
+                $like = '%' . $wpdb->esc_like($search) . '%';
+                $from_where = "FROM {$wpdb->posts} AS p
+                    LEFT JOIN {$wpdb->postmeta} AS sku
+                        ON sku.post_id = p.ID AND sku.meta_key = '_sku'
+                    WHERE p.post_type = 'product'
+                        AND p.post_status IN ('publish', 'private', 'draft')
+                        AND (p.post_title LIKE %s OR sku.meta_value LIKE %s)";
+                $total = (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(DISTINCT p.ID) {$from_where}",
+                    $like,
+                    $like
+                ));
+                $ids = $wpdb->get_col($wpdb->prepare(
+                    "SELECT DISTINCT p.ID {$from_where}
+                     ORDER BY p.post_date DESC, p.ID DESC
+                     LIMIT %d OFFSET %d",
+                    $like,
+                    $like,
+                    $per_page,
+                    ($page - 1) * $per_page
+                ));
+                $products = [];
+                foreach ($ids as $id) {
+                    $product = wc_get_product((int) $id);
+                    if ($product instanceof \\WC_Product) {
+                        $products[] = $product;
+                    }
+                }
+                $total_pages = (int) ceil($total / $per_page);
+            } else {
+                $result = wc_get_products($args);
+                $products = $result->products;
+                $total = (int) $result->total;
+                $total_pages = (int) $result->max_num_pages;
+            }
+
             $items = [];
-            foreach ($result->products as $product) {
-                if ($product instanceof \WC_Product) {
+            foreach ($products as $product) {
+                if ($product instanceof \\WC_Product) {
                     $items[] = self::present($product);
                 }
             }
             return ApiGuard::ok([
                 'items' => $items,
-                'pagination' => ['page' => $page, 'per_page' => $per_page, 'total' => (int) $result->total, 'total_pages' => (int) $result->max_num_pages],
+                'pagination' => ['page' => $page, 'per_page' => $per_page, 'total' => $total, 'total_pages' => $total_pages],
             ], false);
         });
     }
