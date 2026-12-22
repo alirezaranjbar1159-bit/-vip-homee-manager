@@ -10,6 +10,9 @@ defined('ABSPATH') || exit;
 
 final class Plugin
 {
+    /** @var array<int,array<string,mixed>> */
+    private static $cancel_stock_before = [];
+
     public static function boot(): void
     {
         if (!self::compatible()) {
@@ -27,8 +30,69 @@ final class Plugin
         foreach (['woocommerce_new_order', 'woocommerce_update_order', 'woocommerce_order_status_changed', 'woocommerce_trash_order', 'woocommerce_delete_order'] as $hook) {
             add_action($hook, [Cache::class, 'invalidate']);
         }
+        // Capture inventory immediately before WooCommerce restores it on cancellation,
+        // then record the exact per-product delta after WooCommerce's stock callback.
+        add_action('woocommerce_order_status_cancelled', [self::class, 'capture_cancelled_stock'], 1, 2);
+        add_action('woocommerce_order_status_cancelled', [self::class, 'report_cancelled_stock'], 99, 2);
         if (is_admin()) {
             (new SettingsPage())->hook();
+        }
+    }
+
+    /** Capture product quantities before WooCommerce restores cancelled-order stock. */
+    public static function capture_cancelled_stock($order_id, $order = null): void
+    {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order((int) $order_id);
+        if (!$order instanceof \WC_Order) {
+            return;
+        }
+        $snapshot = [];
+        foreach ($order->get_items('line_item') as $item) {
+            $product = $item->get_product();
+            if (!$product || !$product->managing_stock()) {
+                continue;
+            }
+            $product_id = (int) $product->get_id();
+            $snapshot[$product_id] = [
+                'name' => (string) $product->get_name(),
+                'before' => (int) $product->get_stock_quantity(),
+            ];
+        }
+        self::$cancel_stock_before[(int) $order_id] = $snapshot;
+    }
+
+    /** Add a private order note with the actual stock increase/decrease after cancellation. */
+    public static function report_cancelled_stock($order_id, $order = null): void
+    {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order((int) $order_id);
+        if (!$order instanceof \WC_Order) {
+            return;
+        }
+        $snapshot = self::$cancel_stock_before[(int) $order_id] ?? [];
+        unset(self::$cancel_stock_before[(int) $order_id]);
+        if (!$snapshot) {
+            return;
+        }
+        $lines = ['گزارش تغییر موجودی هنگام لغو سفارش:'];
+        foreach ($snapshot as $product_id => $before) {
+            $product = wc_get_product((int) $product_id);
+            if (!$product || !$product->managing_stock()) {
+                continue;
+            }
+            $after = (int) $product->get_stock_quantity();
+            $delta = $after - (int) $before['before'];
+            if ($delta > 0) {
+                $description = 'موجودی افزایش یافت ' . $delta . ' عدد';
+            } elseif ($delta < 0) {
+                $description = 'موجودی کم شد ' . abs($delta) . ' عدد';
+            } else {
+                $description = 'موجودی تغییر نکرد';
+            }
+            $lines[] = sanitize_text_field((string) $before['name']) . ': ' . $description
+                . ' (قبل: ' . (int) $before['before'] . '، بعد: ' . $after . ')';
+        }
+        if (count($lines) > 1) {
+            $order->add_order_note(implode("\n", $lines), false);
         }
     }
 

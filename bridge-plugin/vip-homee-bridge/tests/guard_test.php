@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('26 routes registered (7 auth/core + 1 dashboard + 6 order + 6 product + 2 sales + 4 staff routes)', count($reg) === 26);
+    check('28 routes registered (7 auth/core + 1 dashboard + 6 order + 7 product + 2 sales + 5 staff routes)', count($reg) === 28);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -128,13 +128,16 @@ namespace {
     $productRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/products') === 0;
     }));
-    check('six product routes are registered', count($productRoutes) === 6);
+    check('seven product routes are registered', count($productRoutes) === 7);
     check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'GET' && !$r['guarded'];
-    })) === 2);
+    })) === 3);
     check('all four product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 4);
+    check('variable variation lookup is read-only', count(array_filter($productRoutes, static function ($r) {
+        return strpos($r['path'], '/variations') !== false && $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 1);
     check('private order-note history is a GET route', count(array_filter($storeRoutes, static function ($r) {
         return $r['path'] === '/orders/(?P<id>\\d{1,12})/notes' && $r['methods'] === 'GET' && !$r['guarded'];
     })) === 1);
@@ -147,12 +150,12 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all ten order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all eleven order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 10);
+    })) === 11);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 26);
+    })) === 28);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
@@ -168,14 +171,14 @@ namespace {
     $staffRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/staff') === 0;
     }));
-    check('four staff routes are registered', count($staffRoutes) === 4);
+    check('five staff routes are registered', count($staffRoutes) === 5);
     check('staff list is read-only', count(array_filter($staffRoutes, static function ($r) {
         return $r['path'] === '/staff' && $r['methods'] === 'GET' && !$r['guarded'];
     })) === 1);
-    check('three staff mutation routes are guarded', count(array_filter($staffRoutes, static function ($r) {
-        return $r['methods'] === 'POST' && $r['guarded'];
-    })) === 3);
-    check('staff route count is exactly four', count($staffRoutes) === 4);
+    check('four staff mutation routes are guarded', count(array_filter($staffRoutes, static function ($r) {
+        return WritePolicy::is_write_method($r['methods']) && $r['guarded'];
+    })) === 4);
+    check('staff route count is exactly five', count($staffRoutes) === 5);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];

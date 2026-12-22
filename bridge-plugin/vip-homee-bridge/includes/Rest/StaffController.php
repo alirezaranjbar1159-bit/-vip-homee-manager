@@ -238,8 +238,9 @@ final class StaffController
     {
         $user_id = absint($request->get_param('id'));
         $permissions = $request->get_param('permissions');
+        $internal_manager = $request->get_param('internal_manager') === true;
 
-        if (!is_array($permissions)) {
+        if (!$internal_manager && !is_array($permissions)) {
             return new \WP_Error(
                 'vipb_invalid_permissions',
                 'فهرست مجوزها معتبر نیست.',
@@ -256,13 +257,9 @@ final class StaffController
             );
         }
 
-        $allowed = array_values(array_diff(
-            RoleMapper::all_permissions(),
-            RoleMapper::manager_only_permissions()
-        ));
-
+        $allowed = array_values(array_diff(RoleMapper::all_permissions(), RoleMapper::manager_only_permissions()));
         $clean = [];
-        foreach ($permissions as $permission) {
+        foreach (($internal_manager ? [] : $permissions) as $permission) {
             if (!is_string($permission) || !in_array($permission, $allowed, true)) {
                 return new \WP_Error(
                     'vipb_invalid_permission',
@@ -277,9 +274,15 @@ final class StaffController
 
         try {
             update_user_meta($user_id, 'vipb_seller_permissions', $clean);
+            if ($internal_manager) {
+                update_user_meta($user_id, 'vipb_internal_manager', 1);
+            } else {
+                delete_user_meta($user_id, 'vipb_internal_manager');
+            }
 
             $stored = get_user_meta($user_id, 'vipb_seller_permissions', true);
-            if (!is_array($stored) || array_values($stored) !== $clean) {
+            $role_flag = (bool) get_user_meta($user_id, 'vipb_internal_manager', true);
+            if (!is_array($stored) || array_values($stored) !== $clean || $role_flag !== $internal_manager) {
                 self::audit('seller_permissions_updated', $user_id, [
                     'result' => 'meta_verification_failed',
                 ]);
@@ -318,6 +321,7 @@ final class StaffController
 
             self::audit('seller_permissions_updated', $user_id, [
                 'permissions' => $clean,
+                'internal_manager' => $internal_manager,
                 'sessions_revoked' => $revoked,
             ]);
 
@@ -441,6 +445,32 @@ final class StaffController
         }
     }
 
+    public static function delete($request)
+    {
+        $user_id = absint($request->get_param('id'));
+        $user = get_user_by('id', $user_id);
+        if (!$user instanceof \WP_User || !in_array('vipb_seller', (array) $user->roles, true)) {
+            return new \WP_Error('vipb_seller_not_found', 'فروشنده موردنظر پیدا نشد.', ['status' => 404]);
+        }
+        try {
+            $revoked = SessionRepository::revoke_all_for_user($user_id, time());
+            if ($revoked === null) {
+                return new \WP_Error('vipb_seller_delete_session_error', 'نشست‌های فروشنده لغو نشدند؛ حذف انجام نشد.', ['status' => 500]);
+            }
+            if (!function_exists('wp_delete_user')) {
+                require_once ABSPATH . 'wp-admin/includes/user.php';
+            }
+            $deleted = wp_delete_user($user_id, function_exists('get_current_user_id') ? get_current_user_id() : 0);
+            if (!$deleted || get_user_by('id', $user_id)) {
+                return new \WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده تأیید نشد.', ['status' => 500]);
+            }
+            self::audit('seller_deleted', $user_id, ['sessions_revoked' => $revoked]);
+            return rest_ensure_response(['deleted' => true, 'seller_id' => $user_id]);
+        } catch (\Throwable $e) {
+            return new \WP_Error('vipb_seller_delete_failed', 'حذف حساب فروشنده انجام نشد.', ['status' => 500]);
+        }
+    }
+
     private static function payload(\WP_User $user): array
     {
         return [
@@ -449,6 +479,7 @@ final class StaffController
             'display_name' => (string) $user->display_name,
             'email'        => (string) $user->user_email,
             'active'       => !((bool) get_user_meta((int) $user->ID, 'vipb_app_disabled', true)),
+            'internal_manager' => (bool) get_user_meta((int) $user->ID, 'vipb_internal_manager', true),
             'permissions'  => RoleMapper::resolve($user)['permissions'] ?? [],
         ];
     }

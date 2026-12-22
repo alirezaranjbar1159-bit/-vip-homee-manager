@@ -4,12 +4,11 @@ namespace VipHomee\Bridge\Rest;
 use VipHomee\Bridge\Auth\Authenticator;
 use VipHomee\Bridge\Audit\AuditLogger;
 use VipHomee\Bridge\Core\Cache;
-use VipHomee\Bridge\Woo\OrderPresenter;
 
 defined('ABSPATH') || exit;
 
 /**
- * Creates staff-entered walk-in and telephone sales as native WooCommerce orders.
+ * Creates staff-entered in-person sales as native WooCommerce orders.
  * Stock changes are delegated to WooCommerce order status hooks (HPOS-safe).
  */
 final class InPersonSalesController
@@ -17,16 +16,10 @@ final class InPersonSalesController
     public static function payment_methods(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () {
-            if (!function_exists('WC') || !WC() || !WC()->payment_gateways()) {
-                return new \WP_Error('vipb_payment_methods_unavailable', 'Payment methods are unavailable.', ['status' => 503]);
-            }
-            $gateways = WC()->payment_gateways()->payment_gateways();
-            $items = [['id' => 'vipb_manual', 'title' => 'پرداخت حضوری (نقدی / کارت‌خوان)']];
-            foreach ($gateways as $id => $gateway) {
-                if ($gateway && $gateway->enabled === 'yes') {
-                    $items[] = ['id' => sanitize_key((string) $id), 'title' => OrderPresenter::text($gateway->get_title(), 100)];
-                }
-            }
+            $items = [
+                ['id' => 'vipb_card_reader', 'title' => 'کارت‌خوان'],
+                ['id' => 'vipb_card_to_card', 'title' => 'کارت به کارت'],
+            ];
             return ApiGuard::ok(['items' => $items], false);
         });
     }
@@ -39,10 +32,7 @@ final class InPersonSalesController
                 return new \WP_Error('vipb_invalid_sale', 'Invalid sale request.', ['status' => 400]);
             }
 
-            $channel = isset($body['channel']) ? sanitize_key((string) $body['channel']) : '';
-            if (!in_array($channel, ['in_store', 'phone'], true)) {
-                return new \WP_Error('vipb_invalid_sale_channel', 'Choose in-store or telephone sale.', ['status' => 400]);
-            }
+            // This workflow is strictly in-person; telephone sales are intentionally not offered.
 
             $rows = $body['items'] ?? null;
             if (!is_array($rows) || count($rows) < 1 || count($rows) > 50) {
@@ -90,6 +80,8 @@ final class InPersonSalesController
 
             try {
                 $seen = [];
+                $stockQuantitiesByManager = [];
+                $outOfStockOverrides = [];
                 foreach ($rows as $row) {
                     if (!is_array($row)) {
                         throw new \InvalidArgumentException('Invalid product line.');
@@ -101,15 +93,47 @@ final class InPersonSalesController
                     }
                     $seen[$id] = true;
                     $product = wc_get_product($id);
-                    if (!($product instanceof \WC_Product) || !$product->is_purchasable() || !$product->is_in_stock()
+                    $allowOutOfStock = !empty($row['allow_out_of_stock']);
+                    if (!($product instanceof \WC_Product) || !$product->is_purchasable()
                         || $product->is_type('variable') || $product->is_type('grouped') || $product->is_type('external')) {
-                        throw new \DomainException('A selected product is unavailable for sale.');
+                        throw new \DomainException('A selected product or variation is unavailable for sale.');
                     }
-                    if (!$product->has_enough_stock($qty)) {
-                        throw new \DomainException('Insufficient stock for: ' . $product->get_name());
+                    if (!$product->is_in_stock() && !$allowOutOfStock) {
+                        throw new \DomainException('این کالا ناموجود است و برای فروش آن تأیید لازم است: ' . $product->get_name());
                     }
-                    if (!$order->add_product($product, $qty)) {
+                    if (!$product->is_in_stock() && $allowOutOfStock) {
+                        $saleContext = Authenticator::context();
+                        if (!is_array($saleContext) || !in_array('products.update_stock', $saleContext['permissions'] ?? [], true)) {
+                            throw new \DomainException('برای فروش کالای ناموجود، مجوز مدیریت موجودی لازم است.');
+                        }
+                    }
+                    if ($product->is_in_stock()) {
+                        $stockManagerId = method_exists($product, 'get_stock_managed_by_id')
+                            ? (int) $product->get_stock_managed_by_id()
+                            : (int) $product->get_id();
+                        $stockManager = wc_get_product($stockManagerId);
+                        if ($stockManager instanceof \WC_Product && $stockManager->get_manage_stock()) {
+                            $requestedForManager = ($stockQuantitiesByManager[$stockManagerId] ?? 0) + $qty;
+                            $availableForManager = $stockManager->get_stock_quantity();
+                            if ($availableForManager !== null && $requestedForManager > (int) $availableForManager) {
+                                throw new \DomainException('Insufficient shared stock for: ' . $product->get_name());
+                            }
+                            $stockQuantitiesByManager[$stockManagerId] = $requestedForManager;
+                        } elseif (!$product->has_enough_stock($qty)) {
+                            throw new \DomainException('Insufficient stock for: ' . $product->get_name());
+                        }
+                    }
+                    $itemId = $order->add_product($product, $qty);
+                    if (!$itemId) {
                         throw new \RuntimeException('Could not add a product to the sale.');
+                    }
+                    if (!$product->is_in_stock() && $allowOutOfStock) {
+                        $item = $order->get_item($itemId);
+                        if ($item) {
+                            $item->add_meta_data('_vipb_out_of_stock_override', 'yes', true);
+                            $item->save();
+                        }
+                        $outOfStockOverrides[] = $product->get_name() . ' (' . $qty . ' عدد)';
                     }
                 }
 
@@ -160,24 +184,23 @@ final class InPersonSalesController
                 }
 
                 $methodId = sanitize_key((string) ($body['payment_method'] ?? ''));
-                $gateways = function_exists('WC') && WC() && WC()->payment_gateways()
-                    ? WC()->payment_gateways()->payment_gateways() : [];
-                if ($methodId === 'vipb_manual') {
-                    $order->set_payment_method('vipb_manual');
-                    $order->set_payment_method_title('پرداخت حضوری (نقدی / کارت‌خوان)');
-                } elseif ($methodId !== '' && isset($gateways[$methodId]) && $gateways[$methodId]->enabled === 'yes') {
-                    $order->set_payment_method($gateways[$methodId]);
-                } else {
-                    throw new \InvalidArgumentException('Choose a valid payment method.');
+                $paymentTitles = ['vipb_card_reader' => 'کارت‌خوان', 'vipb_card_to_card' => 'کارت به کارت'];
+                if (!isset($paymentTitles[$methodId])) {
+                    throw new \InvalidArgumentException('روش پرداخت معتبر نیست.');
                 }
+                $order->set_payment_method($methodId);
+                $order->set_payment_method_title($paymentTitles[$methodId]);
                 $order->set_created_via('vip-homee-manager');
-                $order->update_meta_data('_vipb_sale_channel', $channel);
+                $order->update_meta_data('_vipb_sale_channel', 'in_store');
                 $ctx = Authenticator::context();
                 $sellerId = (int) $ctx['user']->ID;
                 $order->update_meta_data('_vipb_seller_user_id', $sellerId);
                 $order->update_meta_data('_vipb_in_person_sale', 'yes');
                 $order->calculate_totals(true);
                 $order->save();
+                if ($outOfStockOverrides) {
+                    $order->add_order_note('فروش حضوری کالای ناموجود با تأیید کاربر ثبت‌کننده: ' . implode('، ', $outOfStockOverrides), false);
+                }
 
                 $paid = !empty($body['paid']);
                 if ($paid) {
@@ -192,8 +215,9 @@ final class InPersonSalesController
                     throw new \RuntimeException('Sale could not be reloaded.');
                 }
                 AuditLogger::log('in_person_sale_created', 'ok', $sellerId, (int) $ctx['session']['id'], [
-                    'order_id' => (int) $order->get_id(), 'channel' => $channel,
+                    'order_id' => (int) $order->get_id(), 'channel' => 'in_store',
                     'item_count' => count($rows), 'paid' => $paid,
+                    'out_of_stock_override_count' => count($outOfStockOverrides),
                 ]);
                 if ($couponId > 0) {
                     update_post_meta($couponId, '_vipb_single_use_order_id', (int) $order->get_id());
