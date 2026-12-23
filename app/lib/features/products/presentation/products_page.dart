@@ -32,7 +32,7 @@ class _Product {
 }
 
 class _Variation {
-  const _Variation({required this.id, required this.attributes, required this.sku, required this.regularPrice, required this.salePrice, required this.price, required this.stock, required this.stockStatus});
+  const _Variation({required this.id, required this.attributes, required this.sku, required this.regularPrice, required this.salePrice, required this.price, required this.stock, required this.stockStatus, required this.manageStock});
   final int id; final List<String> attributes; final String sku, regularPrice, salePrice, price, stockStatus; final int? stock; final bool manageStock;
   factory _Variation.fromJson(Map<String, dynamic> j) => _Variation(
     id: (j['id'] as num?)?.toInt() ?? 0, attributes: (j['attributes'] as List? ?? const []).map((e) => e.toString()).toList(),
@@ -301,7 +301,7 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
                 const SizedBox(height: 7),
                 _detailRow('قیمت عادی', v.regularPrice.isEmpty ? '—' : formatMoney(v.regularPrice, p.currency)),
                 if (v.salePrice.isNotEmpty) _detailRow('قیمت ویژه', formatMoney(v.salePrice, p.currency)),
-                _detailRow('موجودی همین مدل', !v.manageStock ? 'مدیریت موجودی از محصول مادر' : (v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!))),
+                _detailRow('موجودی همین مدل', !v.manageStock ? 'از محصول مادر: ${v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!)}' : (v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!))),
                 _detailRow('وضعیت', v.stockStatus == 'instock' ? 'موجود' : 'ناموجود'),
                 if (canEdit || canStock) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => _editVariation(p.id, v, canEdit: canEdit, canStock: canStock), icon: const Icon(Icons.edit_outlined), label: Text(canEdit && canStock ? 'ویرایش قیمت و موجودی این مدل' : canEdit ? 'ویرایش قیمت این مدل' : 'ویرایش موجودی این مدل'))),
               ])))),
