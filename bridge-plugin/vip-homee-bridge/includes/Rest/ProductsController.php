@@ -189,7 +189,7 @@ final class ProductsController
             $variation_id = absint($request->get_param('variation_id'));
             if (!$parent || !$parent->is_type('variable')) return new \\WP_Error('vipb_not_variable', 'Variable product not found.', ['status' => 404]);
             $variation = wc_get_product($variation_id);
-            if (!$variation instanceof \\WC_Product_Variation || (int) $variation->get_parent_id() !== (int) $parent->get_id()) {
+            if (!$variation instanceof \WC_Product_Variation || (int) $variation->get_parent_id() !== (int) $parent->get_id()) {
                 return new \\WP_Error('vipb_variation_not_found', 'Variation does not belong to this product.', ['status' => 404]);
             }
             $updated = [];
@@ -297,10 +297,10 @@ final class ProductsController
                 $stock_manager = $stock_manager_id === (int) $variation->get_id()
                     ? $variation
                     : wc_get_product($stock_manager_id);
-                $stock_quantity = $stock_manager instanceof \\WC_Product
+                $stock_quantity = $stock_manager instanceof \WC_Product
                     ? $stock_manager->get_stock_quantity()
                     : $variation->get_stock_quantity();
-                $manage_stock = $stock_manager instanceof \\WC_Product
+                $manage_stock = $stock_manager instanceof \WC_Product
                     ? (bool) $stock_manager->get_manage_stock()
                     : (bool) $variation->get_manage_stock();
                 $data['variations'][] = [
