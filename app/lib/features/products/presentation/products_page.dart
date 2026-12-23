@@ -204,7 +204,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                             Text('قیمت: ${p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (p.salePrice.isNotEmpty) Text('فروش ویژه: ${formatMoney(p.salePrice, p.currency)}',
                               style: const TextStyle(color: AppColors.gold, fontSize: 12)),
-                            Text('موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}  •  ${p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'}',
+                            Text(p.type == 'variable' ? 'موجودی: در جزئیات، به تفکیک هر تنوع' : 'موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}  •  ${p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'}',
                               style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
                             Wrap(spacing: 8, runSpacing: 4, children: [
@@ -291,12 +291,12 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
             ])),
             if (p.type == 'variable') ...[
               const SizedBox(height: 16),
-              Text('تنوع‌های محصول (\${toPersianDigits(p.variations.length)})', style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('تنوع‌های محصول (${toPersianDigits(p.variations.length)})', style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 8),
               if (p.variations.isEmpty) const GoldCard(child: Text('برای این محصول تنوعی از سرور دریافت نشد.')),
               ...p.variations.map((v) => Padding(padding: const EdgeInsets.only(bottom: 9), child: GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(v.attributes.isEmpty ? 'تنوع #\${toPersianDigits(v.id)}' : v.attributes.join(' • '), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
-                if (v.sku.isNotEmpty) Text('شناسه: \${toPersianDigits(v.sku)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                Text(v.attributes.isEmpty ? 'تنوع #${toPersianDigits(v.id)}' : v.attributes.join(' • '), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                if (v.sku.isNotEmpty) Text('شناسه: ${toPersianDigits(v.sku)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                 const SizedBox(height: 7),
                 _detailRow('قیمت عادی', v.regularPrice.isEmpty ? '—' : formatMoney(v.regularPrice, p.currency)),
                 if (v.salePrice.isNotEmpty) _detailRow('قیمت ویژه', formatMoney(v.salePrice, p.currency)),
@@ -332,7 +332,7 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت یا موجودی معتبر نیست.'))); return;
     }
     try {
-      await ref.read(authedDioProvider).post<dynamic>('/products/\${productId}/variations/\${v.id}', data: {'regular_price': regular, 'sale_price': sale, 'stock_quantity': st});
+      await ref.read(authedDioProvider).post<dynamic>('/products/${productId}/variations/${v.id}', data: {'regular_price': regular, 'sale_price': sale, 'stock_quantity': st});
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت و موجودی این تنوع ذخیره شد.')));
       setState(() => _future = _fetch());
