@@ -134,7 +134,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('حذف حساب مشتریان'),
         content: Text(
-          'حساب ' + toPersianDigits(ids.length) + ' مشتری انتخاب‌شده از وردپرس حذف می‌شود. '
+          'حساب ${toPersianDigits(ids.length)} مشتری انتخاب‌شده از وردپرس حذف می‌شود. '
           'سوابق سفارش‌ها و اطلاعات مالی آن‌ها حفظ خواهد شد. '
           'مشتریان مهمان که حساب کاربری ندارند حذف نمی‌شوند.',
         ),
@@ -164,8 +164,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         _selected.clear(); _selectMode = false; _deleting = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        toPersianDigits(deleted) + ' حساب حذف شد؛ ' + toPersianDigits(skipped) +
-        ' مورد به دلیل نداشتن حساب یا عدم امکان حذف، باقی ماند.',
+        '${toPersianDigits(deleted)} حساب حذف شد؛ ${toPersianDigits(skipped)} مورد به دلیل نداشتن حساب یا عدم امکان حذف، باقی ماند.',
       )));
       await _load(reset: true);
     } on DioException catch (error) {
@@ -185,7 +184,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     }
     final canDeleteCustomers = user.isManager || user.can('customers.delete');
     return Scaffold(
-      appBar: AppBar(title: Text(_selectMode ? 'انتخاب مشتریان (' + toPersianDigits(_selected.length) + ')' : 'مدیریت مشتریان'), actions: [
+      appBar: AppBar(title: Text(_selectMode ? 'انتخاب مشتریان (${toPersianDigits(_selected.length)})' : 'مدیریت مشتریان'), actions: [
         if (_selectMode) ...[
           IconButton(tooltip: 'انتخاب یا لغو انتخاب مشتریان قابل حذف در فهرست فعلی', onPressed: _deleting ? null : _selectVisibleCustomers, icon: const Icon(Icons.select_all)),
           IconButton(tooltip: 'لغو انتخاب', onPressed: _deleting ? null : () => setState(() { _selected.clear(); _selectMode = false; }), icon: const Icon(Icons.close)),
@@ -275,7 +274,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.gold.withValues(alpha: 0.35)))),
             child: Row(children: [
-              Expanded(child: Text(toPersianDigits(_selected.length) + ' حساب انتخاب شده', style: const TextStyle(fontWeight: FontWeight.w700))),
+              Expanded(child: Text('${toPersianDigits(_selected.length)} حساب انتخاب شده', style: const TextStyle(fontWeight: FontWeight.w700))),
               FilledButton.icon(
                 onPressed: _selected.isEmpty || _deleting ? null : _deleteSelected,
                 icon: _deleting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.delete_outline),
