@@ -7,6 +7,10 @@ declare(strict_types=1);
 namespace {
     define('ABSPATH', __DIR__ . '/');
     define('VIPB_REST_NAMESPACE', 'vipmanager/v1');
+    define('VIPB_CUSTOMER_DELETE_OWNER_ID', 42);
+
+    class WP_User { public $ID; public $roles; public function __construct($id, $roles) { $this->ID = $id; $this->roles = $roles; } }
+    function get_user_meta($user_id, $key, $single = false) { return false; }
     // NOTE: VIPB_READ_ONLY is deliberately NOT defined: the option path is what is tested.
 
     $GLOBALS['vipb_options'] = [];
@@ -84,11 +88,13 @@ namespace {
     require $root . 'Core/Settings.php';
     require $root . 'Core/ReadOnlyGuard.php';
     require $root . 'Auth/Authenticator.php';
+    require $root . 'Permissions/RoleMapper.php';
     require $root . 'Rest/Routes.php';
 
     use VipHomee\Bridge\Audit\AuditLogger;
     use VipHomee\Bridge\Core\ReadOnlyGuard;
     use VipHomee\Bridge\Core\WritePolicy;
+    use VipHomee\Bridge\Permissions\RoleMapper;
     use VipHomee\Bridge\Rest\Routes;
 
     $failures = 0;
@@ -116,6 +122,12 @@ namespace {
     check('session write is not guarded', WritePolicy::requires_guard('POST', '/auth/refresh') === false);
     check('store read is not guarded', WritePolicy::requires_guard('GET', '/orders') === false);
     check('a write on an exempt-looking prefix is guarded', WritePolicy::requires_guard('POST', '/auth/login-all-orders') === true);
+
+    // --- Owner-only customer deletion permission
+    $ownerRole = RoleMapper::resolve(new \\WP_User(42, ['administrator']));
+    $otherAdminRole = RoleMapper::resolve(new \\WP_User(43, ['administrator']));
+    check('configured owner receives customer.delete', is_array($ownerRole) && in_array('customers.delete', $ownerRole['permissions'], true));
+    check('another administrator cannot receive customer.delete', is_array($otherAdminRole) && !in_array('customers.delete', $otherAdminRole['permissions'], true));
 
     // --- Routes: real registration of the current route table
     Routes::register();
