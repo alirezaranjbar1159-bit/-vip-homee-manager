@@ -44,8 +44,8 @@ final class Routes
         self::add('/products/(?P<id>\\d{1,12})/price', 'POST', [ProductsController::class, 'update_price'], Authenticator::guard('products.edit'));
         self::add('/products/(?P<id>\\d{1,12})/sale-price', 'POST', [ProductsController::class, 'update_sale_price'], Authenticator::guard('products.edit'));
         self::add('/products/(?P<id>\\d{1,12})/stock', 'POST', [ProductsController::class, 'update_stock'], Authenticator::guard('products.update_stock'));
-        self::add('/products/(?P<id>\\\\d{1,12})/variations/(?P<variation_id>\\\\d{1,12})/price', 'POST', [ProductsController::class, 'update_variation_price'], Authenticator::guard('products.edit'));
-        self::add('/products/(?P<id>\\\\d{1,12})/variations/(?P<variation_id>\\\\d{1,12})/stock', 'POST', [ProductsController::class, 'update_variation_stock'], Authenticator::guard('products.update_stock'));
+        self::add('/products/(?P<id>\\d{1,12})/variations/(?P<variation_id>\\d{1,12})/price', 'POST', [ProductsController::class, 'update_variation_price'], Authenticator::guard('products.edit'));
+        self::add('/products/(?P<id>\\d{1,12})/variations/(?P<variation_id>\\d{1,12})/stock', 'POST', [ProductsController::class, 'update_variation_stock'], Authenticator::guard('products.update_stock'));
         self::add('/products/(?P<id>\\d{1,12})/status', 'POST', [ProductsController::class, 'update_status'], Authenticator::guard('products.edit'));
         self::add('/orders/(?P<id>\d{1,12})', 'GET', [OrdersController::class, 'show'], Authenticator::guard('orders.view'));
         // Stage 7 - seller management.
