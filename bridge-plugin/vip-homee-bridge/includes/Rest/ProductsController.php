@@ -291,12 +291,24 @@ final class ProductsController
                     }
                     $attrs[] = sanitize_text_field($label . ': ' . $display_value);
                 }
+                $stock_manager_id = method_exists($variation, 'get_stock_managed_by_id')
+                    ? (int) $variation->get_stock_managed_by_id()
+                    : (int) $variation->get_id();
+                $stock_manager = $stock_manager_id === (int) $variation->get_id()
+                    ? $variation
+                    : wc_get_product($stock_manager_id);
+                $stock_quantity = $stock_manager instanceof \\WC_Product
+                    ? $stock_manager->get_stock_quantity()
+                    : $variation->get_stock_quantity();
+                $manage_stock = $stock_manager instanceof \\WC_Product
+                    ? (bool) $stock_manager->get_manage_stock()
+                    : (bool) $variation->get_manage_stock();
                 $data['variations'][] = [
                     'id' => (int) $variation->get_id(), 'sku' => sanitize_text_field($variation->get_sku()),
                     'attributes' => $attrs, 'regular_price' => (string) $variation->get_regular_price(),
                     'sale_price' => (string) $variation->get_sale_price(), 'price' => (string) $variation->get_price(),
-                    'stock_quantity' => $variation->get_stock_quantity() !== null ? (int) $variation->get_stock_quantity() : null,
-                    'stock_status' => sanitize_key($variation->get_stock_status()), 'manage_stock' => (bool) $variation->get_manage_stock(),
+                    'stock_quantity' => $stock_quantity !== null ? (int) $stock_quantity : null,
+                    'stock_status' => sanitize_key($variation->get_stock_status()), 'manage_stock' => $manage_stock,
                 ];
             }
         }
