@@ -101,6 +101,12 @@ customers: { registered: int }
 ### POST `/products/{id}/stock` — مجوز `products.update_stock`
 ورودی: `{stock_quantity}` (عدد صحیح نامنفی). مدیریت موجودی فعال و وضعیت موجود/ناموجود مطابق مقدار تنظیم می‌شود.
 
+### POST `/products/{id}/variations/{variation_id}/price` — مجوز `products.edit`
+ورودی: `regular_price` و `sale_price` (رشته خالی برای حذف تخفیف). فقط قیمت همان تنوع تغییر می‌کند؛ شناسه تنوع باید متعلق به محصول والد در مسیر باشد.
+
+### POST `/products/{id}/variations/{variation_id}/stock` — مجوز `products.update_stock`
+ورودی: `stock_quantity` (عدد صحیح نامنفی). فقط موجودی همان تنوع تغییر می‌کند؛ این مسیر مستقل از مجوز ویرایش قیمت است. پس از ذخیره، قیمت‌های والد همگام و کش محصول باطل می‌شود.
+
 ### POST `/products/{id}/status` — مجوز `products.edit`
 ورودی: `{status}` فقط یکی از `publish`، `draft` یا `private`.
 
