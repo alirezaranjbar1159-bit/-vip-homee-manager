@@ -305,7 +305,7 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
                 if (canEdit) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => _editVariation(p.id, v), icon: const Icon(Icons.edit_outlined), label: const Text('ویرایش قیمت و موجودی این مدل'))),
               ])))),
             ],
-          ]);;
+          ]);
         },
       ),
     );
@@ -332,7 +332,7 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت یا موجودی معتبر نیست.'))); return;
     }
     try {
-      await ref.read(authedDioProvider).post<dynamic>('/products/${productId}/variations/${v.id}', data: {'regular_price': regular, 'sale_price': sale, 'stock_quantity': st});
+      await ref.read(authedDioProvider).post<dynamic>('/products/$productId/variations/${v.id}', data: {'regular_price': regular, 'sale_price': sale, 'stock_quantity': st});
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت و موجودی این تنوع ذخیره شد.')));
       setState(() => _future = _fetch());
