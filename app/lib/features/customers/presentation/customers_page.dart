@@ -149,7 +149,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       if (!mounted) return;
       setState(() {
         _items.removeWhere((item) => ids.contains(_str(item['id'])) && _isDeletable(item));
-        _total = (_total - deleted).clamp(0, 1 << 31);
+        _total = (_total - deleted).clamp(0, 1 << 31).toInt();
         _selected.clear(); _selectMode = false; _deleting = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(

@@ -130,8 +130,8 @@ namespace {
     }));
     check('seven product routes are registered', count($productRoutes) === 7);
     check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
-        return ($r['methods'] === 'GET' && !$r['guarded']) || ($r['methods'] === 'DELETE' && $r['guarded']);
-    })) === 4);
+        return $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 3);
     check('all four product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 4);
@@ -168,17 +168,16 @@ namespace {
         return strpos($r['path'], '/customers') === 0;
     }));
     check('four customer directory/profile/order/delete routes are registered', count($customerRoutes) === 4);
-    check('customer routes use stable opaque customer identity patterns', count(array_filter($customerRoutes, static function ($r) {
-        return in_array($r['path'], [
+    check('customer read routes use stable opaque customer identity patterns', count(array_filter($customerRoutes, static function ($r) {
+        return $r['methods'] === 'GET' && !$r['guarded'] && in_array($r['path'], [
             '/customers',
             '/customers/(?P<id>c_[a-f0-9]{32})',
             '/customers/(?P<id>c_[a-f0-9]{32})/orders',
-            '/customers',
         ], true);
-    })) === 4);
-    check('customer reads stay read-only and bulk delete is guarded', count(array_filter($customerRoutes, static function ($r) {
-        return $r['methods'] === 'GET' && !$r['guarded'];
     })) === 3);
+    check('bulk customer deletion is a guarded DELETE route', count(array_filter($customerRoutes, static function ($r) {
+        return $r['path'] === '/customers' && $r['methods'] === 'DELETE' && $r['guarded'];
+    })) === 1);
 
     $staffRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/staff') === 0;
