@@ -200,7 +200,7 @@ namespace {
     check('staff route count is exactly five', count($staffRoutes) === 5);
     check('staff mutation routes use numeric WordPress user IDs', count(array_filter($staffRoutes, static function ($r) { return strpos($r['path'], '/staff/(?P<id>\\d{1,12})') === 0; })) === 3);
     $productRoutes = array_values(array_filter($reg, static function ($r) { return strpos($r['path'], '/products') === 0; }));
-    check('product detail and mutation routes use numeric WooCommerce product IDs', count(array_filter($productRoutes, static function ($r) { return strpos($r['path'], '/products/(?P<id>\\d{1,12})') === 0; })) === 6);
+    check('product detail and mutation routes use numeric WooCommerce product IDs', count(array_filter($productRoutes, static function ($r) { return strpos($r['path'], '/products/(?P<id>\\d{1,12})') === 0; })) === 8);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];
