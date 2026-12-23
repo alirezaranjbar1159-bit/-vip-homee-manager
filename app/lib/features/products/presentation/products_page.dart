@@ -13,11 +13,12 @@ import '../../auth/presentation/auth_controller.dart';
 class _Product {
   const _Product({required this.id, required this.name, required this.sku, required this.status, required this.type,
     required this.price, required this.regularPrice, required this.salePrice, required this.stock,
-    required this.stockStatus, required this.manageStock, required this.currency});
+    required this.stockStatus, required this.manageStock, required this.currency, this.variations = const []});
   final int id;
   final String name, sku, status, type, price, regularPrice, salePrice, stockStatus, currency;
   final int? stock;
   final bool manageStock;
+  final List<_Variation> variations;
 
   factory _Product.fromJson(Map<String, dynamic> j) => _Product(
     id: (j['id'] as num?)?.toInt() ?? 0,
@@ -26,7 +27,17 @@ class _Product {
     regularPrice: (j['regular_price'] ?? '').toString(), salePrice: (j['sale_price'] ?? '').toString(),
     stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString(),
     manageStock: j['manage_stock'] == true, currency: (j['currency'] ?? '').toString(),
+    variations: (j['variations'] is List ? (j['variations'] as List).whereType<Map>().map((v) => _Variation.fromJson(Map<String, dynamic>.from(v))).toList() : const []),
   );
+}
+
+class _Variation {
+  const _Variation({required this.id, required this.attributes, required this.sku, required this.regularPrice, required this.salePrice, required this.price, required this.stock, required this.stockStatus, required this.manageStock});
+  final int id; final List<String> attributes; final String sku, regularPrice, salePrice, price, stockStatus; final int? stock; final bool manageStock;
+  factory _Variation.fromJson(Map<String, dynamic> j) => _Variation(
+    id: (j['id'] as num?)?.toInt() ?? 0, attributes: (j['attributes'] as List? ?? const []).map((e) => e.toString()).toList(),
+    sku: (j['sku'] ?? '').toString(), regularPrice: (j['regular_price'] ?? '').toString(), salePrice: (j['sale_price'] ?? '').toString(),
+    price: (j['price'] ?? '').toString(), stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString(), manageStock: j['manage_stock'] == true);
 }
 
 class ProductsPage extends ConsumerStatefulWidget {
@@ -193,7 +204,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                             Text('قیمت: ${p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)}', style: const TextStyle(fontWeight: FontWeight.w600)),
                             if (p.salePrice.isNotEmpty) Text('فروش ویژه: ${formatMoney(p.salePrice, p.currency)}',
                               style: const TextStyle(color: AppColors.gold, fontSize: 12)),
-                            Text('موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}  •  ${p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'}',
+                            Text(p.type == 'variable' ? 'موجودی: در جزئیات، به تفکیک هر تنوع' : 'موجودی: ${p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)}  •  ${p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'}',
                               style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
                             Wrap(spacing: 8, runSpacing: 4, children: [
@@ -263,6 +274,9 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
             );
           }
           final p = snapshot.data!;
+          final auth = ref.watch(authControllerProvider);
+          final canEdit = auth is Authenticated && auth.session.user.can('products.edit');
+          final canStock = auth is Authenticated && auth.session.user.can('products.update_stock');
           return ListView(padding: const EdgeInsets.all(16), children: [
             GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
@@ -271,19 +285,79 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
               if (p.sku.isNotEmpty) _detailRow('کد محصول', toPersianDigits(p.sku)),
               _detailRow('نوع', p.type == 'variable' ? 'متغیر' : p.type == 'simple' ? 'ساده' : p.type),
               _detailRow('وضعیت', p.status == 'publish' ? 'منتشرشده' : p.status == 'draft' ? 'پیش‌نویس' : p.status),
-              _detailRow('قیمت فعلی', p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)),
-              _detailRow('قیمت عادی', p.regularPrice.isEmpty ? '—' : formatMoney(p.regularPrice, p.currency)),
-              if (p.salePrice.isNotEmpty) _detailRow('قیمت فروش ویژه', formatMoney(p.salePrice, p.currency)),
-              _detailRow('موجودی', p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)),
-              _detailRow('وضعیت موجودی', p.stockStatus == 'instock' ? 'موجود' : 'ناموجود'),
-              _detailRow('مدیریت موجودی', p.manageStock ? 'فعال' : 'غیرفعال'),
+              if (p.type != 'variable') ...[
+                _detailRow('قیمت فعلی', p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)),
+                _detailRow('موجودی', p.stock == null ? 'مدیریت‌نشده' : toPersianDigits(p.stock!)),
+              ],
             ])),
-            const SizedBox(height: 12),
-            const GoldCard(child: Text('برای تغییر قیمت، موجودی یا وضعیت، از دکمه‌های همان محصول در فهرست محصولات استفاده کنید.', style: TextStyle(color: AppColors.textMuted, height: 1.7))),
+            if (p.type == 'variable') ...[
+              const SizedBox(height: 16),
+              Text('تنوع‌های محصول (${toPersianDigits(p.variations.length)})', style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              if (p.variations.isEmpty) const GoldCard(child: Text('برای این محصول تنوعی از سرور دریافت نشد.')),
+              ...p.variations.map((v) => Padding(padding: const EdgeInsets.only(bottom: 9), child: GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(v.attributes.isEmpty ? 'تنوع #${toPersianDigits(v.id)}' : v.attributes.join(' • '), style: const TextStyle(color: AppColors.goldLight, fontWeight: FontWeight.w700)),
+                if (v.sku.isNotEmpty) Text('شناسه: ${toPersianDigits(v.sku)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                const SizedBox(height: 7),
+                _detailRow('قیمت عادی', v.regularPrice.isEmpty ? '—' : formatMoney(v.regularPrice, p.currency)),
+                if (v.salePrice.isNotEmpty) _detailRow('قیمت ویژه', formatMoney(v.salePrice, p.currency)),
+                _detailRow('موجودی همین مدل', !v.manageStock ? 'از محصول مادر: ${v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!)}' : (v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!))),
+                _detailRow('وضعیت', v.stockStatus == 'instock' ? 'موجود' : 'ناموجود'),
+                if (canEdit || canStock) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => _editVariation(p.id, v, canEdit: canEdit, canStock: canStock), icon: const Icon(Icons.edit_outlined), label: Text(canEdit && canStock ? 'ویرایش قیمت و موجودی این مدل' : canEdit ? 'ویرایش قیمت این مدل' : 'ویرایش موجودی این مدل'))),
+              ])))),
+            ],
           ]);
         },
       ),
     );
+  }
+
+
+  Future<String?> _askVariationValue(String title, String label, String initial) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(context: context, builder: (context) => AlertDialog(
+      title: Text(title), content: TextField(controller: controller, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: label)),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('ذخیره'))]));
+    controller.dispose(); return result;
+  }
+
+  Future<void> _editVariation(int productId, _Variation v, {required bool canEdit, required bool canStock}) async {
+    String? regular;
+    String? sale;
+    String? stock;
+    if (canEdit) {
+      regular = await _askVariationValue('قیمت عادی مدل', 'قیمت عادی', v.regularPrice);
+      if (!mounted || regular == null) return;
+      sale = await _askVariationValue('قیمت ویژه مدل', 'خالی = حذف تخفیف', v.salePrice);
+      if (!mounted || sale == null) return;
+    }
+    if (canStock) {
+      stock = await _askVariationValue('موجودی مدل', 'تعداد موجودی', v.stock?.toString() ?? '0');
+      if (!mounted || stock == null) return;
+    }
+    final rp = regular == null ? null : double.tryParse(regular);
+    final sp = sale == null || sale.isEmpty ? null : double.tryParse(sale);
+    final st = stock == null ? null : int.tryParse(stock);
+    if ((canEdit && (rp == null || rp < 0 || (sale!.isNotEmpty && (sp == null || sp < 0 || sp >= rp)))) ||
+        (canStock && (st == null || st < 0))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت یا موجودی معتبر نیست.'))); return;
+    }
+    try {
+      final dio = ref.read(authedDioProvider);
+      if (canEdit) {
+        await dio.post<dynamic>('/products/$productId/variations/${v.id}/price',
+          data: {'regular_price': regular, 'sale_price': sale});
+      }
+      if (canStock) {
+        await dio.post<dynamic>('/products/$productId/variations/${v.id}/stock',
+          data: {'stock_quantity': st});
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تغییرات این تنوع ذخیره شد.')));
+      setState(() => _future = _fetch());
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    }
   }
 
   Widget _detailRow(String label, String value) => Padding(
