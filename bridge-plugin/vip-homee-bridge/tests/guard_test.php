@@ -124,8 +124,8 @@ namespace {
     check('a write on an exempt-looking prefix is guarded', WritePolicy::requires_guard('POST', '/auth/login-all-orders') === true);
 
     // --- Owner-only customer deletion permission
-    $ownerRole = RoleMapper::resolve(new \\WP_User(42, ['administrator']));
-    $otherAdminRole = RoleMapper::resolve(new \\WP_User(43, ['administrator']));
+    $ownerRole = RoleMapper::resolve(new \WP_User(42, ['administrator']));
+    $otherAdminRole = RoleMapper::resolve(new \WP_User(43, ['administrator']));
     check('configured owner receives customer.delete', is_array($ownerRole) && in_array('customers.delete', $ownerRole['permissions'], true));
     check('another administrator cannot receive customer.delete', is_array($otherAdminRole) && !in_array('customers.delete', $otherAdminRole['permissions'], true));
 
