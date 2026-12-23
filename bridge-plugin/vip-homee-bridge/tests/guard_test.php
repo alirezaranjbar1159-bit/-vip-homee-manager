@@ -136,11 +136,11 @@ namespace {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 6);
     check('variation price route is separately guarded', count(array_filter($productRoutes, static function ($r) {
-        return $r['path'] === '/products/(?P<id>\\\\d{1,12})/variations/(?P<variation_id>\\\\d{1,12})/price'
+        return $r['path'] === '/products/(?P<id>\\d{1,12})/variations/(?P<variation_id>\\d{1,12})/price'
             && $r['methods'] === 'POST' && $r['guarded'];
     })) === 1);
     check('variation stock route is separately guarded', count(array_filter($productRoutes, static function ($r) {
-        return $r['path'] === '/products/(?P<id>\\\\d{1,12})/variations/(?P<variation_id>\\\\d{1,12})/stock'
+        return $r['path'] === '/products/(?P<id>\\d{1,12})/variations/(?P<variation_id>\\d{1,12})/stock'
             && $r['methods'] === 'POST' && $r['guarded'];
     })) === 1);
     check('variable variation lookup is read-only', count(array_filter($productRoutes, static function ($r) {
