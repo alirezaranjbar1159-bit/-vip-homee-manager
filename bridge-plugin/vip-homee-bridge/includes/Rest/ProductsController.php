@@ -335,9 +335,7 @@ final class ProductsController
                 $stock_quantity = $stock_manager instanceof \WC_Product
                     ? $stock_manager->get_stock_quantity()
                     : $variation->get_stock_quantity();
-                $manage_stock = $stock_manager instanceof \WC_Product
-                    ? (bool) $stock_manager->get_manage_stock()
-                    : (bool) $variation->get_manage_stock();
+                $manage_stock = (bool) $variation->get_manage_stock();
                 $data['variations'][] = [
                     'id' => (int) $variation->get_id(), 'sku' => sanitize_text_field($variation->get_sku()),
                     'attributes' => $attrs, 'regular_price' => (string) $variation->get_regular_price(),
