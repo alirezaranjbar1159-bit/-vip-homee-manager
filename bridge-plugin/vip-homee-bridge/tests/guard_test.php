@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('31 routes registered (7 auth/core + 1 dashboard + 6 order + 3 customer + 7 product + 2 sales + 5 staff routes)', count($reg) === 31);
+    check('33 routes registered (7 auth/core + 1 dashboard + 6 order + 3 customer + 9 product + 2 sales + 5 staff routes)', count($reg) === 33);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -128,13 +128,21 @@ namespace {
     $productRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/products') === 0;
     }));
-    check('seven product routes are registered', count($productRoutes) === 7);
+    check('nine product routes are registered', count($productRoutes) === 9);
     check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'GET' && !$r['guarded'];
     })) === 3);
-    check('all four product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
+    check('all six product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
-    })) === 4);
+    })) === 6);
+    check('variation price route is separately guarded', count(array_filter($productRoutes, static function ($r) {
+        return $r['path'] === '/products/(?P<id>\\\\d{1,12})/variations/(?P<variation_id>\\\\d{1,12})/price'
+            && $r['methods'] === 'POST' && $r['guarded'];
+    })) === 1);
+    check('variation stock route is separately guarded', count(array_filter($productRoutes, static function ($r) {
+        return $r['path'] === '/products/(?P<id>\\\\d{1,12})/variations/(?P<variation_id>\\\\d{1,12})/stock'
+            && $r['methods'] === 'POST' && $r['guarded'];
+    })) === 1);
     check('variable variation lookup is read-only', count(array_filter($productRoutes, static function ($r) {
         return strpos($r['path'], '/variations') !== false && $r['methods'] === 'GET' && !$r['guarded'];
     })) === 1);
@@ -150,12 +158,12 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all eleven order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all thirteen order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 11);
+    })) === 13);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 31);
+    })) === 33);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
