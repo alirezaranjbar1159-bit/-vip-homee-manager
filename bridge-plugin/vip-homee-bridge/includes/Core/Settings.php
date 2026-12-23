@@ -20,7 +20,7 @@ final class Settings
             return false;
         }
         $user = get_user_by('id', $user_id);
-        return $user instanceof \\WP_User && isset($user->user_login)
+        return $user instanceof \WP_User && isset($user->user_login)
             && $user->user_login === 'Mr.alireza.1159';
     }
 
