@@ -7,9 +7,9 @@ declare(strict_types=1);
 namespace {
     define('ABSPATH', __DIR__ . '/');
     define('VIPB_REST_NAMESPACE', 'vipmanager/v1');
-    define('VIPB_CUSTOMER_DELETE_OWNER_ID', 42);
-
-    class WP_User { public $ID; public $roles; public function __construct($id, $roles) { $this->ID = $id; $this->roles = $roles; } }
+    $GLOBALS['vipb_test_users'] = [];
+    class WP_User { public $ID; public $roles; public $user_login; public function __construct($id, $roles, $login = '') { $this->ID = $id; $this->roles = $roles; $this->user_login = $login; } }
+    function get_user_by($field, $value) { return $field === 'id' ? ($GLOBALS['vipb_test_users'][(int) $value] ?? false) : false; }
     function get_user_meta($user_id, $key, $single = false) { return false; }
     // NOTE: VIPB_READ_ONLY is deliberately NOT defined: the option path is what is tested.
 
