@@ -94,6 +94,9 @@ customers: { registered: int }
 ### POST `/products/{id}/sale-price` — مجوز `products.edit`
 ورودی: `{sale_price}` (عدد نامنفی کوچک‌تر از قیمت عادی؛ رشته خالی برای حذف قیمت فروش ویژه). تغییر در لاگ ممیزی ثبت می‌شود.
 
+### POST `/products/{id}/variations/{variation_id}` — مجوز `products.edit`
+ورودی اختیاری/ترکیبی: `regular_price`، `sale_price` (رشته خالی برای حذف تخفیف) و `stock_quantity` (عدد صحیح نامنفی). شناسه تنوع باید متعلق به محصول والد در مسیر باشد؛ فقط همان تنوع تغییر می‌کند و تنوع‌های خواهر و ویژگی‌های والد دست‌نخورده می‌مانند. پس از ذخیره، قیمت‌های والد در WooCommerce همگام می‌شوند.
+
 ### POST `/products/{id}/stock` — مجوز `products.update_stock`
 ورودی: `{stock_quantity}` (عدد صحیح نامنفی). مدیریت موجودی فعال و وضعیت موجود/ناموجود مطابق مقدار تنظیم می‌شود.
 
