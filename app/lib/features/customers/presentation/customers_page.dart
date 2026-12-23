@@ -99,6 +99,10 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       _int(item['user_id']) > 0 && _str(item['customer_type']) == 'registered';
 
   void _toggleCustomer(String id, bool selected) {
+    if (selected && _selected.length >= 50) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('در هر نوبت حداکثر ۵۰ حساب را می‌توانید حذف کنید.')));
+      return;
+    }
     setState(() {
       if (selected) { _selected.add(id); } else { _selected.remove(id); }
       if (_selected.isEmpty) _selectMode = false;
@@ -110,7 +114,14 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       final visible = _items.where(_isDeletable).map((item) => _str(item['id']));
       final allSelected = visible.isNotEmpty && visible.every(_selected.contains);
       if (allSelected) { _selected.removeAll(visible); }
-      else { _selected.addAll(visible); _selectMode = true; }
+      else {
+        final remaining = 50 - _selected.length;
+        _selected.addAll(visible.where((id) => !_selected.contains(id)).take(remaining));
+        _selectMode = true;
+        if (visible.where((id) => !_selected.contains(id)).isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حداکثر ۵۰ حساب انتخاب شد.')));
+        }
+      }
       if (_selected.isEmpty) _selectMode = false;
     });
   }
@@ -172,13 +183,14 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       return Scaffold(appBar: AppBar(title: const Text('مدیریت مشتریان')),
         body: const Center(child: Text('دسترسی به این بخش برای حساب شما فعال نیست.')));
     }
+    final canDeleteCustomers = user.isManager || user.can('customers.delete');
     return Scaffold(
       appBar: AppBar(title: Text(_selectMode ? 'انتخاب مشتریان (' + toPersianDigits(_selected.length) + ')' : 'مدیریت مشتریان'), actions: [
         if (_selectMode) ...[
           IconButton(tooltip: 'انتخاب یا لغو انتخاب مشتریان قابل حذف در فهرست فعلی', onPressed: _deleting ? null : _selectVisibleCustomers, icon: const Icon(Icons.select_all)),
           IconButton(tooltip: 'لغو انتخاب', onPressed: _deleting ? null : () => setState(() { _selected.clear(); _selectMode = false; }), icon: const Icon(Icons.close)),
         ] else
-          IconButton(tooltip: 'انتخاب برای حذف', onPressed: _items.any(_isDeletable) ? () => setState(() => _selectMode = true) : null, icon: const Icon(Icons.checklist)),
+          IconButton(tooltip: 'انتخاب برای حذف', onPressed: canDeleteCustomers && _items.any(_isDeletable) ? () => setState(() => _selectMode = true) : null, icon: const Icon(Icons.checklist)),
         IconButton(onPressed: _loading || _deleting ? null : () => _load(reset: true), icon: const Icon(Icons.refresh)),
       ]),
       body: Column(children: [
