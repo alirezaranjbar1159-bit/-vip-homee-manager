@@ -36,6 +36,7 @@ final class Routes
         self::add('/customers', 'GET', [CustomersController::class, 'index'], Authenticator::guard('customers.view'));
         self::add('/customers/(?P<id>c_[a-f0-9]{32})', 'GET', [CustomersController::class, 'show'], Authenticator::guard('customers.view'));
         self::add('/customers/(?P<id>c_[a-f0-9]{32})/orders', 'GET', [CustomersController::class, 'orders'], Authenticator::guard('customers.view'));
+        self::add('/customers', 'DELETE', [CustomersController::class, 'bulk_delete'], Authenticator::guard('customers.delete'));
 
         // Stage 4 - product catalogue and controlled product updates
         self::add('/products', 'GET', [ProductsController::class, 'index'], Authenticator::guard('products.view'));

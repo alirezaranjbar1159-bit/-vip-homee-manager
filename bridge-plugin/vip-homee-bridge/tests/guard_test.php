@@ -7,6 +7,10 @@ declare(strict_types=1);
 namespace {
     define('ABSPATH', __DIR__ . '/');
     define('VIPB_REST_NAMESPACE', 'vipmanager/v1');
+    $GLOBALS['vipb_test_users'] = [];
+    class WP_User { public $ID; public $roles; public $user_login; public function __construct($id, $roles, $login = '') { $this->ID = $id; $this->roles = $roles; $this->user_login = $login; } }
+    function get_user_by($field, $value) { return $field === 'id' ? ($GLOBALS['vipb_test_users'][(int) $value] ?? false) : false; }
+    function get_user_meta($user_id, $key, $single = false) { return false; }
     // NOTE: VIPB_READ_ONLY is deliberately NOT defined: the option path is what is tested.
 
     $GLOBALS['vipb_options'] = [];
@@ -84,11 +88,13 @@ namespace {
     require $root . 'Core/Settings.php';
     require $root . 'Core/ReadOnlyGuard.php';
     require $root . 'Auth/Authenticator.php';
+    require $root . 'Permissions/RoleMapper.php';
     require $root . 'Rest/Routes.php';
 
     use VipHomee\Bridge\Audit\AuditLogger;
     use VipHomee\Bridge\Core\ReadOnlyGuard;
     use VipHomee\Bridge\Core\WritePolicy;
+    use VipHomee\Bridge\Permissions\RoleMapper;
     use VipHomee\Bridge\Rest\Routes;
 
     $failures = 0;
@@ -117,10 +123,20 @@ namespace {
     check('store read is not guarded', WritePolicy::requires_guard('GET', '/orders') === false);
     check('a write on an exempt-looking prefix is guarded', WritePolicy::requires_guard('POST', '/auth/login-all-orders') === true);
 
+    // --- Owner-only customer deletion permission
+    $GLOBALS['vipb_test_users'][42] = new \WP_User(42, ['administrator'], 'Mr.alireza.1159');
+    $GLOBALS['vipb_test_users'][43] = new \WP_User(43, ['administrator'], 'another.admin');
+    $GLOBALS['vipb_test_users'][44] = new \WP_User(44, ['administrator'], 'mr.alireza.1159');
+    $ownerRole = RoleMapper::resolve($GLOBALS['vipb_test_users'][42]);
+    $otherAdminRole = RoleMapper::resolve($GLOBALS['vipb_test_users'][43]);
+    check('exact owner username receives customers.delete', is_array($ownerRole) && in_array('customers.delete', $ownerRole['permissions'], true));
+    check('another administrator cannot receive customers.delete', is_array($otherAdminRole) && !in_array('customers.delete', $otherAdminRole['permissions'], true));
+    check('owner username comparison is case-sensitive', \VipHomee\Bridge\Core\Settings::is_customer_delete_owner(44) === false);
+
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('31 routes registered (7 auth/core + 1 dashboard + 6 order + 3 customer + 7 product + 2 sales + 5 staff routes)', count($reg) === 31);
+    check('32 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 7 product + 2 sales + 5 staff routes)', count($reg) === 32);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -150,12 +166,12 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all eleven order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all twelve store mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 11);
+    })) === 12);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 31);
+    })) === 32);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
@@ -167,17 +183,17 @@ namespace {
     $customerRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/customers') === 0;
     }));
-    check('three customer directory/profile/order routes are registered', count($customerRoutes) === 3);
-    check('customer routes use stable opaque customer identity patterns', count(array_filter($customerRoutes, static function ($r) {
-        return in_array($r['path'], [
+    check('four customer directory/profile/order/delete routes are registered', count($customerRoutes) === 4);
+    check('customer read routes use stable opaque customer identity patterns', count(array_filter($customerRoutes, static function ($r) {
+        return $r['methods'] === 'GET' && !$r['guarded'] && in_array($r['path'], [
             '/customers',
             '/customers/(?P<id>c_[a-f0-9]{32})',
             '/customers/(?P<id>c_[a-f0-9]{32})/orders',
         ], true);
     })) === 3);
-    check('customer routes are read-only GET endpoints', count(array_filter($customerRoutes, static function ($r) {
-        return $r['methods'] === 'GET' && !$r['guarded'];
-    })) === 3);
+    check('bulk customer deletion is a guarded DELETE route', count(array_filter($customerRoutes, static function ($r) {
+        return $r['path'] === '/customers' && $r['methods'] === 'DELETE' && $r['guarded'];
+    })) === 1);
 
     $staffRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/staff') === 0;

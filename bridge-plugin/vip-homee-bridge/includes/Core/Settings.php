@@ -13,6 +13,17 @@ final class Settings
     /** Option that stores the read-only switch when VIPB_READ_ONLY is not defined in wp-config.php. */
     const OPT_READ_ONLY = 'vipb_read_only';
 
+    /** Only the authenticated WordPress account with this exact login may delete customer accounts. */
+    public static function is_customer_delete_owner(int $user_id): bool
+    {
+        if ($user_id < 1 || !function_exists('get_user_by')) {
+            return false;
+        }
+        $user = get_user_by('id', $user_id);
+        return $user instanceof \WP_User && isset($user->user_login)
+            && $user->user_login === 'Mr.alireza.1159';
+    }
+
     public static function read_only(): bool
     {
         if (defined('VIPB_READ_ONLY')) {

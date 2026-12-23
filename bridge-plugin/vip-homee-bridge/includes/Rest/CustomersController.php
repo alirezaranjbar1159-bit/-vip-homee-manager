@@ -1,6 +1,11 @@
 <?php
 namespace VipHomee\Bridge\Rest;
 
+use VipHomee\Bridge\Audit\AuditLogger;
+use VipHomee\Bridge\Auth\Authenticator;
+use VipHomee\Bridge\Auth\SessionRepository;
+use VipHomee\Bridge\Core\Settings;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -43,7 +48,7 @@ final class CustomersController
             $total = count($items);
             $offset = ($page - 1) * $perPage;
             return ApiGuard::ok([
-                'items' => array_slice($items, $offset, $perPage),
+                'items' => array_map(static function ($customer) { unset($customer['_orders'], $customer['_identity']); return $customer; }, array_slice($items, $offset, $perPage)),
                 'pagination' => [
                     'page' => $page, 'per_page' => $perPage, 'total' => $total,
                     'total_pages' => (int) ceil($total / $perPage),
@@ -91,6 +96,67 @@ final class CustomersController
         });
     }
 
+    /** Delete registered customer accounts only; WooCommerce orders remain untouched. */
+    public static function bulk_delete(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $params = $request->get_json_params();
+            $ids = is_array($params) && isset($params['customer_ids']) ? $params['customer_ids'] : null;
+            if (!is_array($ids) || !$ids || count($ids) > 50) {
+                return new \WP_Error('vipb_invalid_request', 'Select between 1 and 50 customer accounts.', ['status' => 400]);
+            }
+            $unique = [];
+            foreach ($ids as $id) {
+                if (!is_string($id) || self::valid_customer_id($id) === null) return new \WP_Error('vipb_invalid_request', 'Invalid customer selection.', ['status' => 400]);
+                if (!in_array($id, $unique, true)) $unique[] = $id;
+            }
+            $customers = self::dataset();
+            $context = Authenticator::context();
+            $actorId = is_array($context) && isset($context['user']) && $context['user'] instanceof \WP_User ? (int) $context['user']->ID : 0;
+            if (!Settings::is_customer_delete_owner($actorId)) {
+                return new \WP_Error('vipb_forbidden', 'Only the configured store owner may delete customer accounts.', ['status' => 403]);
+            }
+            $completedWarnings = [];
+            foreach ($unique as $customerId) {
+                if (!isset($customers[$customerId])) continue;
+                $completedCount = (int) ($customers[$customerId]['completed_orders_count'] ?? 0);
+                if ($completedCount > 0) $completedWarnings[] = ['customer_id' => $customerId, 'name' => (string) ($customers[$customerId]['name'] ?? ''), 'completed_orders_count' => $completedCount];
+            }
+            if ($completedWarnings && ($params['confirm_completed_orders'] ?? false) !== true) {
+                return new \WP_Error('vipb_completed_orders_confirmation_required', 'Selected customers have completed orders. Explicit confirmation is required.', ['status' => 409, 'completed_orders' => $completedWarnings]);
+            }
+            $deleted = 0; $skipped = 0;
+            if (!function_exists('wp_delete_user')) require_once ABSPATH . 'wp-admin/includes/user.php';
+            foreach ($unique as $customerId) {
+                if (!isset($customers[$customerId])) { $skipped++; continue; }
+                $customer = $customers[$customerId];
+                $userId = (int) ($customer['user_id'] ?? 0);
+                if ($userId < 1 || ($customer['customer_type'] ?? '') !== 'registered') { $skipped++; continue; }
+                $user = get_user_by('id', $userId);
+                $roles = $user instanceof \WP_User ? (array) $user->roles : [];
+                if (!$user instanceof \WP_User || !array_intersect(['customer', 'subscriber'], $roles)
+                    || array_intersect(['administrator', 'vipb_manager', 'vipb_seller'], $roles)) {
+                    $skipped++; continue;
+                }
+                $revoked = SessionRepository::revoke_all_for_user($userId, time());
+                if ($revoked === null) {
+                    $skipped++;
+                    AuditLogger::log('customer_account_delete_failed', 'failure', $actorId > 0 ? $actorId : null, null, ['customer_user_id' => $userId, 'reason' => 'session_revocation_failed']);
+                    continue;
+                }
+                // Reassign authored WP content to the manager. Do not delete or edit orders.
+                $result = wp_delete_user($userId, $actorId > 0 ? $actorId : 0);
+                if (!$result || get_user_by('id', $userId)) {
+                    $skipped++;
+                    AuditLogger::log('customer_account_delete_failed', 'failure', $actorId > 0 ? $actorId : null, null, ['customer_user_id' => $userId, 'reason' => 'deletion_not_verified']);
+                    continue;
+                }
+                $deleted++;
+                AuditLogger::log('customer_account_deleted', 'success', $actorId > 0 ? $actorId : null, null, ['customer_user_id' => $userId, 'orders_preserved' => true, 'sessions_revoked' => $revoked]);
+            }
+            return ApiGuard::ok(['deleted_count' => $deleted, 'skipped_count' => $skipped, 'orders_preserved' => true], false);
+        });
+    }
     /**
      * Build one in-memory directory. Orders are paged so stores with more than
      * one WooCommerce page are not silently truncated. HPOS is supported by
@@ -104,7 +170,7 @@ final class CustomersController
         $byEmail = [];
 
         $users = get_users([
-            'role' => 'customer', 'number' => 5000, 'orderby' => 'registered',
+            'role__in' => ['customer', 'subscriber'], 'number' => 5000, 'orderby' => 'registered',
             'order' => 'DESC', 'fields' => 'all',
         ]);
         foreach ((array) $users as $user) {
@@ -191,6 +257,7 @@ final class CustomersController
             usort($customer['_orders'], static function ($a, $b) {
                 return strcmp((string) ($b['date_created'] ?? ''), (string) ($a['date_created'] ?? ''));
             });
+            $customer['completed_orders_count'] = count(array_filter($customer['_orders'], static function ($order) { return ($order['status'] ?? '') === 'completed'; }));
             $customer['total_spent'] = wc_format_decimal($customer['total_spent_raw']);
             unset($customer['total_spent_raw'], $customer['_identity']);
             if ($customer['customer_type'] !== 'registered') $customer['customer_type'] = 'guest';

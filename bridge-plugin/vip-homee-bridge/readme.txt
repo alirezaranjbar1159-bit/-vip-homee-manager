@@ -1,13 +1,19 @@
 === VIP HOMEE Bridge ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: GPLv2 or later
 
 API امن مخصوص اپلیکیشن اندروید VIP HOMEE Manager (ورود، توکن، سلامت، حالت فقط‌خواندنی، صفحه‌ی تنظیمات مدیر).
 مستقل از ربات بله و افزونه‌ی VIP HOMEE Manager. به جدول‌های ووکامرس چیزی اضافه یا از آن‌ها تغییر نمی‌دهد.
 
 == Changelog ==
+= 0.2.4 =
+* Include registered customer and subscriber accounts in the customer directory.
+* Restrict customer account deletion to the configured owner WordPress user ID.
+* Show a prominent completed-order warning and require server-side confirmation before deletion.
+* Preserve WooCommerce order records; deleting a WordPress user can detach the order's customer account link.
+
 = 0.2.3 =
 * انتخاب تنوع‌های محصول متغیر بر اساس ویژگی‌ها با قیمت و موجودی همان تنوع.
 * امکان ثبت فروش کالای ناموجود با تأیید صریح در اپ و ثبت یادداشت خصوصی و لاگ ممیزی.
