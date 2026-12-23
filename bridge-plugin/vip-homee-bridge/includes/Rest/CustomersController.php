@@ -4,6 +4,7 @@ namespace VipHomee\Bridge\Rest;
 use VipHomee\Bridge\Audit\AuditLogger;
 use VipHomee\Bridge\Auth\Authenticator;
 use VipHomee\Bridge\Auth\SessionRepository;
+use VipHomee\Bridge\Core\Settings;
 
 defined('ABSPATH') || exit;
 
@@ -47,7 +48,7 @@ final class CustomersController
             $total = count($items);
             $offset = ($page - 1) * $perPage;
             return ApiGuard::ok([
-                'items' => array_slice($items, $offset, $perPage),
+                'items' => array_map(static function ($customer) { unset($customer['_orders'], $customer['_identity']); return $customer; }, array_slice($items, $offset, $perPage)),
                 'pagination' => [
                     'page' => $page, 'per_page' => $perPage, 'total' => $total,
                     'total_pages' => (int) ceil($total / $perPage),
@@ -112,6 +113,18 @@ final class CustomersController
             $customers = self::dataset();
             $context = Authenticator::context();
             $actorId = is_array($context) && isset($context['user']) && $context['user'] instanceof \WP_User ? (int) $context['user']->ID : 0;
+            if (!Settings::is_customer_delete_owner($actorId)) {
+                return new \WP_Error('vipb_forbidden', 'Only the configured store owner may delete customer accounts.', ['status' => 403]);
+            }
+            $completedWarnings = [];
+            foreach ($unique as $customerId) {
+                if (!isset($customers[$customerId])) continue;
+                $completedCount = (int) ($customers[$customerId]['completed_orders_count'] ?? 0);
+                if ($completedCount > 0) $completedWarnings[] = ['customer_id' => $customerId, 'name' => (string) ($customers[$customerId]['name'] ?? ''), 'completed_orders_count' => $completedCount];
+            }
+            if ($completedWarnings && empty($params['confirm_completed_orders'])) {
+                return new \WP_Error('vipb_completed_orders_confirmation_required', 'Selected customers have completed orders. Explicit confirmation is required.', ['status' => 409, 'completed_orders' => $completedWarnings]);
+            }
             $deleted = 0; $skipped = 0;
             if (!function_exists('wp_delete_user')) require_once ABSPATH . 'wp-admin/includes/user.php';
             foreach ($unique as $customerId) {
@@ -120,8 +133,9 @@ final class CustomersController
                 $userId = (int) ($customer['user_id'] ?? 0);
                 if ($userId < 1 || ($customer['customer_type'] ?? '') !== 'registered') { $skipped++; continue; }
                 $user = get_user_by('id', $userId);
-                if (!$user instanceof \WP_User || !in_array('customer', (array) $user->roles, true)
-                    || array_intersect(['administrator', 'vipb_manager', 'vipb_seller'], (array) $user->roles)) {
+                $roles = $user instanceof \WP_User ? (array) $user->roles : [];
+                if (!$user instanceof \WP_User || !array_intersect(['customer', 'subscriber'], $roles)
+                    || array_intersect(['administrator', 'vipb_manager', 'vipb_seller'], $roles)) {
                     $skipped++; continue;
                 }
                 $revoked = SessionRepository::revoke_all_for_user($userId, time());
@@ -156,7 +170,7 @@ final class CustomersController
         $byEmail = [];
 
         $users = get_users([
-            'role' => 'customer', 'number' => 5000, 'orderby' => 'registered',
+            'role__in' => ['customer', 'subscriber'], 'number' => 5000, 'orderby' => 'registered',
             'order' => 'DESC', 'fields' => 'all',
         ]);
         foreach ((array) $users as $user) {
@@ -243,6 +257,7 @@ final class CustomersController
             usort($customer['_orders'], static function ($a, $b) {
                 return strcmp((string) ($b['date_created'] ?? ''), (string) ($a['date_created'] ?? ''));
             });
+            $customer['completed_orders_count'] = count(array_filter($customer['_orders'], static function ($order) { return ($order['status'] ?? '') === 'completed'; }));
             $customer['total_spent'] = wc_format_decimal($customer['total_spent_raw']);
             unset($customer['total_spent_raw'], $customer['_identity']);
             if ($customer['customer_type'] !== 'registered') $customer['customer_type'] = 'guest';
