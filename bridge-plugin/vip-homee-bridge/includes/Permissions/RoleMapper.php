@@ -18,7 +18,7 @@ final class RoleMapper
             'dashboard.view', 'dashboard.financials',
             'orders.view', 'orders.edit', 'orders.update_status', 'orders.add_note', 'orders.create_in_person',
             'products.view', 'products.edit', 'products.update_stock',
-            'customers.view',
+            'customers.view', 'customers.delete',
             'invoices.view', 'invoices.manage',
             'reports.view',
             'notifications.view',
@@ -29,7 +29,7 @@ final class RoleMapper
     /** @return string[] */
     public static function manager_only_permissions(): array
     {
-        return ['dashboard.financials', 'orders.edit', 'products.edit', 'invoices.manage', 'reports.view', 'users.manage', 'settings.manage'];
+        return ['dashboard.financials', 'orders.edit', 'products.edit', 'invoices.manage', 'reports.view', 'users.manage', 'settings.manage', 'customers.delete'];
     }
 
     /** @return string[] */

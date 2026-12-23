@@ -1,6 +1,10 @@
 <?php
 namespace VipHomee\Bridge\Rest;
 
+use VipHomee\Bridge\Audit\AuditLogger;
+use VipHomee\Bridge\Auth\Authenticator;
+use VipHomee\Bridge\Auth\SessionRepository;
+
 defined('ABSPATH') || exit;
 
 /**
@@ -91,6 +95,54 @@ final class CustomersController
         });
     }
 
+    /** Delete registered customer accounts only; WooCommerce orders remain untouched. */
+    public static function bulk_delete(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $params = $request->get_json_params();
+            $ids = is_array($params) && isset($params['customer_ids']) ? $params['customer_ids'] : null;
+            if (!is_array($ids) || !$ids || count($ids) > 50) {
+                return new \WP_Error('vipb_invalid_request', 'Select between 1 and 50 customer accounts.', ['status' => 400]);
+            }
+            $unique = [];
+            foreach ($ids as $id) {
+                if (!is_string($id) || self::valid_customer_id($id) === null) return new \WP_Error('vipb_invalid_request', 'Invalid customer selection.', ['status' => 400]);
+                if (!in_array($id, $unique, true)) $unique[] = $id;
+            }
+            $customers = self::dataset();
+            $context = Authenticator::context();
+            $actorId = is_array($context) && isset($context['user']) && $context['user'] instanceof \WP_User ? (int) $context['user']->ID : 0;
+            $deleted = 0; $skipped = 0;
+            if (!function_exists('wp_delete_user')) require_once ABSPATH . 'wp-admin/includes/user.php';
+            foreach ($unique as $customerId) {
+                if (!isset($customers[$customerId])) { $skipped++; continue; }
+                $customer = $customers[$customerId];
+                $userId = (int) ($customer['user_id'] ?? 0);
+                if ($userId < 1 || ($customer['customer_type'] ?? '') !== 'registered') { $skipped++; continue; }
+                $user = get_user_by('id', $userId);
+                if (!$user instanceof \WP_User || !in_array('customer', (array) $user->roles, true)
+                    || array_intersect(['administrator', 'vipb_manager', 'vipb_seller'], (array) $user->roles)) {
+                    $skipped++; continue;
+                }
+                $revoked = SessionRepository::revoke_all_for_user($userId, time());
+                if ($revoked === null) {
+                    $skipped++;
+                    AuditLogger::log('customer_account_delete_failed', 'failure', $actorId > 0 ? $actorId : null, null, ['customer_user_id' => $userId, 'reason' => 'session_revocation_failed']);
+                    continue;
+                }
+                // Reassign authored WP content to the manager. Do not delete or edit orders.
+                $result = wp_delete_user($userId, $actorId > 0 ? $actorId : 0);
+                if (!$result || get_user_by('id', $userId)) {
+                    $skipped++;
+                    AuditLogger::log('customer_account_delete_failed', 'failure', $actorId > 0 ? $actorId : null, null, ['customer_user_id' => $userId, 'reason' => 'deletion_not_verified']);
+                    continue;
+                }
+                $deleted++;
+                AuditLogger::log('customer_account_deleted', 'success', $actorId > 0 ? $actorId : null, null, ['customer_user_id' => $userId, 'orders_preserved' => true, 'sessions_revoked' => $revoked]);
+            }
+            return ApiGuard::ok(['deleted_count' => $deleted, 'skipped_count' => $skipped, 'orders_preserved' => true], false);
+        });
+    }
     /**
      * Build one in-memory directory. Orders are paged so stores with more than
      * one WooCommerce page are not silently truncated. HPOS is supported by

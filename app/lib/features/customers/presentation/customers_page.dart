@@ -35,7 +35,8 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   Timer? _debounce;
   List<Map<String, dynamic>> _items = [];
   int _page = 0, _total = 0, _totalPages = 0, _request = 0;
-  bool _loading = true, _more = false;
+  bool _loading = true, _more = false, _selectMode = false, _deleting = false;
+  final Set<String> _selected = <String>{};
   ApiError? _error;
 
   @override
@@ -94,6 +95,75 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     await _load(reset: false);
   }
 
+  bool _isDeletable(Map<String, dynamic> item) =>
+      _int(item['user_id']) > 0 && _str(item['customer_type']) == 'registered';
+
+  void _toggleCustomer(String id, bool selected) {
+    setState(() {
+      if (selected) { _selected.add(id); } else { _selected.remove(id); }
+      if (_selected.isEmpty) _selectMode = false;
+    });
+  }
+
+  void _selectVisibleCustomers() {
+    setState(() {
+      final visible = _items.where(_isDeletable).map((item) => _str(item['id']));
+      final allSelected = visible.isNotEmpty && visible.every(_selected.contains);
+      if (allSelected) { _selected.removeAll(visible); }
+      else { _selected.addAll(visible); _selectMode = true; }
+      if (_selected.isEmpty) _selectMode = false;
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    if (_selected.isEmpty || _deleting) return;
+    final ids = _selected.toList(growable: false);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف حساب مشتریان'),
+        content: Text(
+          'حساب ' + toPersianDigits(ids.length) + ' مشتری انتخاب‌شده از وردپرس حذف می‌شود. '
+          'سوابق سفارش‌ها و اطلاعات مالی آن‌ها حفظ خواهد شد. '
+          'مشتریان مهمان که حساب کاربری ندارند حذف نمی‌شوند.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف حساب‌ها'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      final response = await ref.read(customersDioProvider).delete<dynamic>(
+        '/customers', data: {'customer_ids': ids},
+      );
+      final data = _obj(response.data);
+      final deleted = _int(data['deleted_count']);
+      final skipped = _int(data['skipped_count']);
+      if (!mounted) return;
+      setState(() {
+        _items.removeWhere((item) => ids.contains(_str(item['id'])) && _isDeletable(item));
+        _total = (_total - deleted).clamp(0, 1 << 31);
+        _selected.clear(); _selectMode = false; _deleting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        toPersianDigits(deleted) + ' حساب حذف شد؛ ' + toPersianDigits(skipped) +
+        ' مورد به دلیل نداشتن حساب یا عدم امکان حذف، باقی ماند.',
+      )));
+      await _load(reset: true);
+    } on DioException catch (error) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(error).userMessage)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
@@ -103,8 +173,13 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
         body: const Center(child: Text('دسترسی به این بخش برای حساب شما فعال نیست.')));
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('مدیریت مشتریان'), actions: [
-        IconButton(onPressed: _loading ? null : () => _load(reset: true), icon: const Icon(Icons.refresh)),
+      appBar: AppBar(title: Text(_selectMode ? 'انتخاب مشتریان (' + toPersianDigits(_selected.length) + ')' : 'مدیریت مشتریان'), actions: [
+        if (_selectMode) ...[
+          IconButton(tooltip: 'انتخاب یا لغو انتخاب مشتریان قابل حذف در فهرست فعلی', onPressed: _deleting ? null : _selectVisibleCustomers, icon: const Icon(Icons.select_all)),
+          IconButton(tooltip: 'لغو انتخاب', onPressed: _deleting ? null : () => setState(() { _selected.clear(); _selectMode = false; }), icon: const Icon(Icons.close)),
+        ] else
+          IconButton(tooltip: 'انتخاب برای حذف', onPressed: _items.any(_isDeletable) ? () => setState(() => _selectMode = true) : null, icon: const Icon(Icons.checklist)),
+        IconButton(onPressed: _loading || _deleting ? null : () => _load(reset: true), icon: const Icon(Icons.refresh)),
       ]),
       body: Column(children: [
         Padding(
@@ -153,10 +228,18 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(18),
-                            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => CustomerProfilePage(customerId: _str(item['id'])))),
+                            onTap: _selectMode
+                                ? (_isDeletable(item) ? () => _toggleCustomer(_str(item['id']), !_selected.contains(_str(item['id']))) : null)
+                                : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                                    builder: (_) => CustomerProfilePage(customerId: _str(item['id'])))),
+                            onLongPress: !_selectMode && _isDeletable(item) ? () {
+                              setState(() { _selectMode = true; _selected.add(_str(item['id'])); });
+                            } : null,
                             child: GoldCard(child: Row(children: [
-                              CircleAvatar(backgroundColor: AppColors.surfaceHigh,
+                              if (_selectMode)
+                                Checkbox(value: _selected.contains(_str(item['id'])), onChanged: _isDeletable(item) ? (value) => _toggleCustomer(_str(item['id']), value == true) : null, activeColor: AppColors.gold)
+                              else
+                                CircleAvatar(backgroundColor: AppColors.surfaceHigh,
                                 child: Text(name.isEmpty ? '?' : name.characters.first,
                                   style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700))),
                               const SizedBox(width: 12),
@@ -166,7 +249,8 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                                 if (_str(item['email']).isNotEmpty) Text(_str(item['email']), style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                                 if (_str(item['city']).isNotEmpty) Text(_str(item['city']), style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                               ])),
-                              const Icon(Icons.chevron_left, color: AppColors.gold),
+                              if (!_selectMode) const Icon(Icons.chevron_left, color: AppColors.gold)
+                              else if (!_isDeletable(item)) const Tooltip(message: 'خریدار مهمان حساب کاربری ندارد؛ سوابق سفارش او حفظ می‌شود.', child: Icon(Icons.lock_outline, color: AppColors.textMuted, size: 18)),
                             ])),
                           ),
                         );
@@ -174,6 +258,19 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
                     ),
                   ),
         ),
+        if (_selectMode)
+          SafeArea(top: false, child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            decoration: BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: AppColors.gold.withValues(alpha: 0.35)))),
+            child: Row(children: [
+              Expanded(child: Text(toPersianDigits(_selected.length) + ' حساب انتخاب شده', style: const TextStyle(fontWeight: FontWeight.w700))),
+              FilledButton.icon(
+                onPressed: _selected.isEmpty || _deleting ? null : _deleteSelected,
+                icon: _deleting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.delete_outline),
+                label: Text(_deleting ? 'در حال حذف...' : 'حذف انتخاب‌شده‌ها'),
+              ),
+            ]),
+          )),
       ]),
     );
   }

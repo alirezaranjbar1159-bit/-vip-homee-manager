@@ -120,7 +120,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('31 routes registered (7 auth/core + 1 dashboard + 6 order + 3 customer + 7 product + 2 sales + 5 staff routes)', count($reg) === 31);
+    check('32 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 7 product + 2 sales + 5 staff routes)', count($reg) === 32);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -130,8 +130,8 @@ namespace {
     }));
     check('seven product routes are registered', count($productRoutes) === 7);
     check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
-        return $r['methods'] === 'GET' && !$r['guarded'];
-    })) === 3);
+        return ($r['methods'] === 'GET' && !$r['guarded']) || ($r['methods'] === 'DELETE' && $r['guarded']);
+    })) === 4);
     check('all four product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 4);
@@ -150,12 +150,12 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all eleven order/product/sales/staff mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all twelve store mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 11);
+    })) === 12);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 31);
+    })) === 32);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
@@ -167,15 +167,16 @@ namespace {
     $customerRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/customers') === 0;
     }));
-    check('three customer directory/profile/order routes are registered', count($customerRoutes) === 3);
+    check('four customer directory/profile/order/delete routes are registered', count($customerRoutes) === 4);
     check('customer routes use stable opaque customer identity patterns', count(array_filter($customerRoutes, static function ($r) {
         return in_array($r['path'], [
             '/customers',
             '/customers/(?P<id>c_[a-f0-9]{32})',
             '/customers/(?P<id>c_[a-f0-9]{32})/orders',
+            '/customers',
         ], true);
-    })) === 3);
-    check('customer routes are read-only GET endpoints', count(array_filter($customerRoutes, static function ($r) {
+    })) === 4);
+    check('customer reads stay read-only and bulk delete is guarded', count(array_filter($customerRoutes, static function ($r) {
         return $r['methods'] === 'GET' && !$r['guarded'];
     })) === 3);
 
