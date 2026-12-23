@@ -122,17 +122,17 @@ final class ProductsController
     }
 
 
-    public static function update_variation_price(\\WP_REST_Request $request)
+    public static function update_variation_price(\WP_REST_Request $request)
     {
         return self::mutate_variation($request, ['regular_price', 'sale_price']);
     }
 
-    public static function update_variation_stock(\\WP_REST_Request $request)
+    public static function update_variation_stock(\WP_REST_Request $request)
     {
         return self::mutate_variation($request, ['stock_quantity']);
     }
 
-    private static function mutate_variation(\\WP_REST_Request $request, array $allowed_fields)
+    private static function mutate_variation(\WP_REST_Request $request, array $allowed_fields)
     {
         return ApiGuard::run($request, static function () use ($request, $allowed_fields) {
             $parent = self::find((int) $request->get_param('id'));
