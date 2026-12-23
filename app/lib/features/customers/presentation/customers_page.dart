@@ -129,15 +129,32 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
   Future<void> _deleteSelected() async {
     if (_selected.isEmpty || _deleting) return;
     final ids = _selected.toList(growable: false);
+    final selectedCustomers = _items.where((item) => ids.contains(_str(item['id']))).toList(growable: false);
+    final completedOrderCount = selectedCustomers.fold<int>(0, (sum, item) => sum + _int(item['completed_orders_count']));
+    final customersWithCompletedOrders = selectedCustomers.where((item) => _int(item['completed_orders_count']) > 0).toList(growable: false);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('حذف حساب مشتریان'),
-        content: Text(
-          'حساب ${toPersianDigits(ids.length)} مشتری انتخاب‌شده از وردپرس حذف می‌شود. '
-          'سوابق سفارش‌ها و اطلاعات مالی آن‌ها حفظ خواهد شد. '
-          'مشتریان مهمان که حساب کاربری ندارند حذف نمی‌شوند.',
-        ),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (completedOrderCount > 0) ...[
+            Container(width: double.infinity, padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.12), border: Border.all(color: Colors.red, width: 2), borderRadius: BorderRadius.circular(14)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [Icon(Icons.warning_amber_rounded, color: Colors.red, size: 30), SizedBox(width: 8), Expanded(child: Text('هشدار مهم: سابقه خرید تکمیل‌شده', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w900, fontSize: 16)))]),
+                const SizedBox(height: 8),
+                Text('برای ${toPersianDigits(customersWithCompletedOrders.length)} مشتری، مجموعاً ${toPersianDigits(completedOrderCount)} سفارش تکمیل‌شده ثبت شده است.', style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                ...customersWithCompletedOrders.take(5).map((item) => Text('• ${_str(item['name']).isEmpty ? 'بدون نام' : _str(item['name'])}: ${toPersianDigits(_int(item['completed_orders_count']))} سفارش')),
+                if (customersWithCompletedOrders.length > 5) Text('و ${toPersianDigits(customersWithCompletedOrders.length - 5)} مشتری دیگر'),
+                const SizedBox(height: 8),
+                const Text('حساب کاربری حذف می‌شود؛ سفارش‌ها و مبالغ آن‌ها باقی می‌مانند، اما پیوند سفارش با حساب حذف‌شده ممکن است به حالت مهمان تبدیل شود.', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text('حساب ${toPersianDigits(ids.length)} مشتری انتخاب‌شده از وردپرس حذف می‌شود. سوابق سفارش‌ها و اطلاعات مالی سفارش‌ها باقی می‌مانند. مشتریان مهمان که حساب کاربری ندارند حذف نمی‌شوند.'),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
           FilledButton(
@@ -152,7 +169,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
     setState(() => _deleting = true);
     try {
       final response = await ref.read(customersDioProvider).delete<dynamic>(
-        '/customers', data: {'customer_ids': ids},
+        '/customers', data: {'customer_ids': ids, 'confirm_completed_orders': completedOrderCount > 0},
       );
       final data = _obj(response.data);
       final deleted = _int(data['deleted_count']);
@@ -182,7 +199,7 @@ class _CustomersPageState extends ConsumerState<CustomersPage> {
       return Scaffold(appBar: AppBar(title: const Text('مدیریت مشتریان')),
         body: const Center(child: Text('دسترسی به این بخش برای حساب شما فعال نیست.')));
     }
-    final canDeleteCustomers = user.isManager || user.can('customers.delete');
+    final canDeleteCustomers = user.can('customers.delete');
     return Scaffold(
       appBar: AppBar(title: Text(_selectMode ? 'انتخاب مشتریان (${toPersianDigits(_selected.length)})' : 'مدیریت مشتریان'), actions: [
         if (_selectMode) ...[
