@@ -122,7 +122,7 @@ final class CustomersController
                 $completedCount = (int) ($customers[$customerId]['completed_orders_count'] ?? 0);
                 if ($completedCount > 0) $completedWarnings[] = ['customer_id' => $customerId, 'name' => (string) ($customers[$customerId]['name'] ?? ''), 'completed_orders_count' => $completedCount];
             }
-            if ($completedWarnings && empty($params['confirm_completed_orders'])) {
+            if ($completedWarnings && ($params['confirm_completed_orders'] ?? false) !== true) {
                 return new \WP_Error('vipb_completed_orders_confirmation_required', 'Selected customers have completed orders. Explicit confirmation is required.', ['status' => 409, 'completed_orders' => $completedWarnings]);
             }
             $deleted = 0; $skipped = 0;
