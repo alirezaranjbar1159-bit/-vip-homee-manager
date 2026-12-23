@@ -124,10 +124,14 @@ namespace {
     check('a write on an exempt-looking prefix is guarded', WritePolicy::requires_guard('POST', '/auth/login-all-orders') === true);
 
     // --- Owner-only customer deletion permission
-    $ownerRole = RoleMapper::resolve(new \WP_User(42, ['administrator']));
-    $otherAdminRole = RoleMapper::resolve(new \WP_User(43, ['administrator']));
-    check('configured owner receives customer.delete', is_array($ownerRole) && in_array('customers.delete', $ownerRole['permissions'], true));
-    check('another administrator cannot receive customer.delete', is_array($otherAdminRole) && !in_array('customers.delete', $otherAdminRole['permissions'], true));
+    $GLOBALS['vipb_test_users'][42] = new \WP_User(42, ['administrator'], 'Mr.alireza.1159');
+    $GLOBALS['vipb_test_users'][43] = new \WP_User(43, ['administrator'], 'another.admin');
+    $GLOBALS['vipb_test_users'][44] = new \WP_User(44, ['administrator'], 'mr.alireza.1159');
+    $ownerRole = RoleMapper::resolve($GLOBALS['vipb_test_users'][42]);
+    $otherAdminRole = RoleMapper::resolve($GLOBALS['vipb_test_users'][43]);
+    check('exact owner username receives customers.delete', is_array($ownerRole) && in_array('customers.delete', $ownerRole['permissions'], true));
+    check('another administrator cannot receive customers.delete', is_array($otherAdminRole) && !in_array('customers.delete', $otherAdminRole['permissions'], true));
+    check('owner username comparison is case-sensitive', \VipHomee\Bridge\Core\Settings::is_customer_delete_owner(44) === false);
 
     // --- Routes: real registration of the current route table
     Routes::register();
