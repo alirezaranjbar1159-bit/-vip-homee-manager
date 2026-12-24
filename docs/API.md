@@ -1,4 +1,4 @@
-# مستندات API — Bridge نسخه ۰.۲.۰ (api_version = 1)
+# مستندات API — Bridge نسخه ۰.۲.۶ (api_version = 1)
 
 پایه: `https://<سایت>/wp-json/vipmanager/v1` — همه‌ی پاسخ‌ها JSON و با `Cache-Control: no-store`.
 خطاها در قالب استاندارد وردپرس‌اند: `{"code": "...", "message": "...", "data": {"status": N}}`.
@@ -83,10 +83,10 @@ customers: { registered: int }
 فقط یادداشت‌های داخلی کارکنان را برمی‌گرداند (حداکثر ۵۰ مورد، جدیدترین اول). یادداشت‌های قابل‌مشاهده برای مشتری در این مسیر برگردانده نمی‌شوند. خروجی: `{order_id, items:[{id,content,date_created,added_by}]}`.
 
 ### GET `/products` — مجوز `products.view`
-پارامترها: `page`، `per_page` (حداکثر ۵۰) و `search` برای جست‌وجوی نام محصول. خروجی: `{items:[{id,name,sku,type,status,regular_price,sale_price,price,currency,stock_quantity,stock_status,manage_stock,permalink}],pagination}`.
+پارامترها: `page`، `per_page` (حداکثر ۵۰) و `search` برای جست‌وجوی نام محصول. خروجی: `{items:[{id,name,sku,type,status,regular_price,sale_price,price,currency,stock_quantity,stock_status,manage_stock,permalink,image_url}],pagination}`.
 
 ### GET `/products/{id}` — مجوز `products.view`
-جزئیات محصول ساده/متغیر والد را برمی‌گرداند؛ variation مستقل از این مسیر ویرایش نمی‌شود.
+جزئیات محصول ساده/متغیر والد را برمی‌گرداند؛ در محصول متغیر، هر variation شامل `id, attributes, sku, regular_price, sale_price, price, stock_quantity, stock_status, manage_stock` است. اگر variation موجودی مستقل نداشته باشد و محصول مادر موجودی را مدیریت کند، مقدار موجودی مشترک مادر نمایش داده می‌شود و `manage_stock=false` مشخص می‌کند که موجودی هنوز مستقل نیست.
 
 ### POST `/products/{id}/price` — مجوز `products.edit`
 ورودی: `{regular_price}` (عدد اعشاری نامنفی). قیمت عادی به‌روزرسانی می‌شود؛ اگر قیمت فروش از قیمت عادی جدید بیشتر باشد، قیمت فروش پاک می‌شود.
@@ -94,8 +94,14 @@ customers: { registered: int }
 ### POST `/products/{id}/sale-price` — مجوز `products.edit`
 ورودی: `{sale_price}` (عدد نامنفی کوچک‌تر از قیمت عادی؛ رشته خالی برای حذف قیمت فروش ویژه). تغییر در لاگ ممیزی ثبت می‌شود.
 
-### POST `/products/{id}/variations/{variation_id}` — مجوز `products.edit`
-ورودی اختیاری/ترکیبی: `regular_price`، `sale_price` (رشته خالی برای حذف تخفیف) و `stock_quantity` (عدد صحیح نامنفی). شناسه تنوع باید متعلق به محصول والد در مسیر باشد؛ فقط همان تنوع تغییر می‌کند و تنوع‌های خواهر و ویژگی‌های والد دست‌نخورده می‌مانند. پس از ذخیره، قیمت‌های والد در WooCommerce همگام می‌شوند.
+### POST `/products/{id}/variations/{variation_id}` — مجوز `products.edit` (سازگاری عقب‌رو)
+مسیر قدیمی برای ورودی ترکیبی `regular_price`، `sale_price` و/یا `stock_quantity` حفظ شده است. شناسه تنوع باید متعلق به محصول والد در مسیر باشد.
+
+### POST `/products/{id}/variations/{variation_id}/price` — مجوز `products.edit`
+فقط `regular_price` و `sale_price` را تغییر می‌دهد؛ رشته خالی برای `sale_price` تخفیف را حذف می‌کند. موجودی این تنوع تغییر نمی‌کند.
+
+### POST `/products/{id}/variations/{variation_id}/stock` — مجوز `products.update_stock`
+فقط `stock_quantity` (عدد صحیح نامنفی) را تغییر می‌دهد و مدیریت موجودی مستقل همان variation را فعال می‌کند. قیمت عادی و ویژه تغییر نمی‌کنند.
 
 ### POST `/products/{id}/stock` — مجوز `products.update_stock`
 ورودی: `{stock_quantity}` (عدد صحیح نامنفی). مدیریت موجودی فعال و وضعیت موجود/ناموجود مطابق مقدار تنظیم می‌شود.
