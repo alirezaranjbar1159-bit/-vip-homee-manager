@@ -157,11 +157,73 @@ final class ProductsController
             }
             if (!$updated) return new \WP_Error('vipb_empty_update', 'No supported variation fields supplied.', ['status' => 400]);
             $variation->save();
-            WC_Product_Variable::sync($parent->get_id());
+            \WC_Product_Variable::sync($parent->get_id());
             wc_delete_product_transients($parent->get_id());
             self::audit('product_variation_updated', $parent, ['variation_id' => $variation_id, 'updated_fields' => $updated]);
             Cache::invalidate();
             return ApiGuard::ok(['product' => self::present($parent, true), 'updated' => $updated], false);
+        });
+    }
+
+    public static function update_variation_price(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $parent = self::find((int) $request->get_param('id'));
+            $variation_id = absint($request->get_param('variation_id'));
+            if (!$parent || !$parent->is_type('variable')) return new \WP_Error('vipb_not_variable', 'Variable product not found.', ['status' => 404]);
+            $variation = wc_get_product($variation_id);
+            if (!$variation instanceof \WC_Product_Variation || (int) $variation->get_parent_id() !== (int) $parent->get_id()) {
+                return new \WP_Error('vipb_variation_not_found', 'Variation does not belong to this product.', ['status' => 404]);
+            }
+            $updated = [];
+            if ($request->has_param('regular_price')) {
+                $raw = $request->get_param('regular_price');
+                if (!is_scalar($raw) || !is_numeric((string) $raw) || (float) $raw < 0 || strlen((string) $raw) > 20) return new \WP_Error('vipb_invalid_price', 'Invalid variation regular price.', ['status' => 400]);
+                $variation->set_regular_price(wc_format_decimal((string) $raw));
+                if ($variation->get_sale_price() !== '' && (float) $variation->get_sale_price() >= (float) $variation->get_regular_price()) $variation->set_sale_price('');
+                $updated[] = 'regular_price';
+            }
+            if ($request->has_param('sale_price')) {
+                $raw = $request->get_param('sale_price');
+                if ($raw === '' || $raw === null) $variation->set_sale_price('');
+                elseif (!is_scalar($raw) || !is_numeric((string) $raw) || (float) $raw < 0 || strlen((string) $raw) > 20 || (float) $raw >= (float) $variation->get_regular_price()) return new \WP_Error('vipb_invalid_sale_price', 'Variation sale price must be lower than regular price.', ['status' => 400]);
+                else $variation->set_sale_price(wc_format_decimal((string) $raw));
+                $updated[] = 'sale_price';
+            }
+            if (!$updated) return new \WP_Error('vipb_empty_update', 'No variation price fields supplied.', ['status' => 400]);
+            $variation->save();
+            \WC_Product_Variable::sync($parent->get_id());
+            wc_delete_product_transients($parent->get_id());
+            self::audit('product_variation_price_updated', $parent, ['variation_id' => $variation_id, 'updated_fields' => $updated]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($parent, true), 'updated' => $updated], false);
+        });
+    }
+
+    public static function update_variation_stock(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $parent = self::find((int) $request->get_param('id'));
+            $variation_id = absint($request->get_param('variation_id'));
+            if (!$parent || !$parent->is_type('variable')) return new \WP_Error('vipb_not_variable', 'Variable product not found.', ['status' => 404]);
+            $variation = wc_get_product($variation_id);
+            if (!$variation instanceof \WC_Product_Variation || (int) $variation->get_parent_id() !== (int) $parent->get_id()) {
+                return new \WP_Error('vipb_variation_not_found', 'Variation does not belong to this product.', ['status' => 404]);
+            }
+            $raw = $request->get_param('stock_quantity');
+            if (!is_numeric((string) $raw) || (string) $raw === '' || (float) $raw < 0 || floor((float) $raw) !== (float) $raw || (float) $raw > 100000000) {
+                return new \WP_Error('vipb_invalid_stock', 'Stock must be a non-negative whole number.', ['status' => 400]);
+            }
+            $before = $variation->get_stock_quantity();
+            $variation->set_manage_stock(true);
+            $variation->set_stock_quantity((int) $raw);
+            $variation->set_stock_status((int) $raw > 0 ? 'instock' : 'outofstock');
+            $variation->save();
+            \WC_Product_Variable::sync($parent->get_id());
+            wc_delete_product_transients($parent->get_id());
+            self::audit('product_variation_stock_updated', $parent, ['variation_id' => $variation_id, 'from' => $before, 'to' => (int) $raw]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($parent, true), 'updated' => ['stock_quantity']], false);
         });
     }
 
@@ -208,6 +270,7 @@ final class ProductsController
             'stock_status' => sanitize_key($p->get_stock_status()),
             'manage_stock' => (bool) $p->get_manage_stock(),
             'permalink' => esc_url_raw($p->get_permalink()),
+            'image_url' => $p->get_image_id() ? esc_url_raw(wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail') ?: '') : '',
         ];
         if ($include_variations && $p->is_type('variable')) {
             $data['attributes'] = [];
