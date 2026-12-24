@@ -83,7 +83,7 @@ customers: { registered: int }
 فقط یادداشت‌های داخلی کارکنان را برمی‌گرداند (حداکثر ۵۰ مورد، جدیدترین اول). یادداشت‌های قابل‌مشاهده برای مشتری در این مسیر برگردانده نمی‌شوند. خروجی: `{order_id, items:[{id,content,date_created,added_by}]}`.
 
 ### GET `/products` — مجوز `products.view`
-پارامترها: `page`، `per_page` (حداکثر ۵۰) و `search` برای جست‌وجوی نام محصول. خروجی: `{items:[{id,name,sku,type,status,regular_price,sale_price,price,currency,stock_quantity,stock_status,manage_stock,permalink,image_url}],pagination}`.
+پارامترها: `page`، `per_page` (حداکثر ۵۰) و `search` برای جست‌وجوی نام محصول. خروجی: `{items:[{id,name,sku,type,status,regular_price,sale_price,price,currency,stock_quantity,stock_status,manage_stock,permalink,image_url}],pagination}`. `image_url` points to the WooCommerce `woocommerce_thumbnail` size; clients should render it as a small lazy-loaded thumbnail, not as a full-size product image.
 
 ### GET `/products/{id}` — مجوز `products.view`
 جزئیات محصول ساده/متغیر والد را برمی‌گرداند؛ در محصول متغیر، هر variation شامل `id, attributes, sku, regular_price, sale_price, price, stock_quantity, stock_status, manage_stock` است. اگر variation موجودی مستقل نداشته باشد و محصول مادر موجودی را مدیریت کند، مقدار موجودی مشترک مادر نمایش داده می‌شود و `manage_stock=false` مشخص می‌کند که موجودی هنوز مستقل نیست.
