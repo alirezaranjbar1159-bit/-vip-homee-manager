@@ -288,12 +288,17 @@ final class ProductsController
                     $label = wc_attribute_label(str_replace('attribute_', '', $key), $p);
                     $attrs[] = sanitize_text_field($label . ': ' . $value);
                 }
+$variation_stock = $variation->get_stock_quantity();
+                $variation_manages_stock = (bool) $variation->get_manage_stock();
+                if ($variation_stock === null && !$variation_manages_stock && $p->get_manage_stock()) {
+                    $variation_stock = $p->get_stock_quantity();
+                }
                 $data['variations'][] = [
                     'id' => (int) $variation->get_id(), 'sku' => sanitize_text_field($variation->get_sku()),
                     'attributes' => $attrs, 'regular_price' => (string) $variation->get_regular_price(),
                     'sale_price' => (string) $variation->get_sale_price(), 'price' => (string) $variation->get_price(),
-                    'stock_quantity' => $variation->get_stock_quantity() !== null ? (int) $variation->get_stock_quantity() : null,
-                    'stock_status' => sanitize_key($variation->get_stock_status()), 'manage_stock' => (bool) $variation->get_manage_stock(),
+                    'stock_quantity' => $variation_stock !== null ? (int) $variation_stock : null,
+                    'stock_status' => sanitize_key($variation->get_stock_status()), 'manage_stock' => $variation_manages_stock,
                 ];
             }
         }
