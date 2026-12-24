@@ -33,12 +33,12 @@ class _Product {
 }
 
 class _Variation {
-  const _Variation({required this.id, required this.attributes, required this.sku, required this.regularPrice, required this.salePrice, required this.price, required this.stock, required this.stockStatus, required this.manageStock});
-  final int id; final List<String> attributes; final String sku, regularPrice, salePrice, price, stockStatus; final int? stock; final bool manageStock;
+  const _Variation({required this.id, required this.attributes, required this.sku, required this.regularPrice, required this.salePrice, required this.price, required this.stock, required this.stockStatus});
+  final int id; final List<String> attributes; final String sku, regularPrice, salePrice, price, stockStatus; final int? stock;
   factory _Variation.fromJson(Map<String, dynamic> j) => _Variation(
     id: (j['id'] as num?)?.toInt() ?? 0, attributes: (j['attributes'] as List? ?? const []).map((e) => e.toString()).toList(),
     sku: (j['sku'] ?? '').toString(), regularPrice: (j['regular_price'] ?? '').toString(), salePrice: (j['sale_price'] ?? '').toString(),
-    price: (j['price'] ?? '').toString(), stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString(), manageStock: j['manage_stock'] == true);
+    price: (j['price'] ?? '').toString(), stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString());
 }
 
 class ProductsPage extends ConsumerStatefulWidget {
@@ -307,7 +307,7 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
                 const SizedBox(height: 7),
                 _detailRow('قیمت عادی', v.regularPrice.isEmpty ? '—' : formatMoney(v.regularPrice, p.currency)),
                 if (v.salePrice.isNotEmpty) _detailRow('قیمت ویژه', formatMoney(v.salePrice, p.currency)),
-                _detailRow('موجودی همین مدل', v.stock == null ? 'مدیریت‌نشده' : '${toPersianDigits(v.stock!)}${v.manageStock ? '' : ' (مشترک از محصول مادر)'}'),
+                _detailRow('موجودی همین مدل', v.stock == null ? 'مدیریت‌نشده' : toPersianDigits(v.stock!)),
                 _detailRow('وضعیت', v.stockStatus == 'instock' ? 'موجود' : 'ناموجود'),
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   if (canStock) OutlinedButton.icon(onPressed: () => _editVariationStock(p.id, v), icon: const Icon(Icons.inventory_2_outlined), label: const Text('تغییر موجودی')),
