@@ -595,7 +595,7 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
         TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
         if (_type == 'variable') ...[
           TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)')),
-          TextField(controller: _options, maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
+          TextField(controller: _options, onChanged: (_) => setState(() {}), maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
           for (final option in options) ...[
             Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 14, bottom: 4), child: Text('مدل / سایز: $option', style: const TextStyle(fontWeight: FontWeight.bold)))),
             TextField(controller: _variationFields[option]!.price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
