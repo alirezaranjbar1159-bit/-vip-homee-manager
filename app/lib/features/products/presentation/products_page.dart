@@ -159,6 +159,14 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
     final canStock = user?.can('products.update_stock') ?? false;
     return Scaffold(
       appBar: AppBar(title: const Text('مدیریت محصولات'), actions: [
+        if (canEdit) IconButton(
+          tooltip: 'افزودن کالا',
+          onPressed: _busy ? null : () async {
+            final created = await showDialog<bool>(context: context, builder: (_) => const _CreateProductDialog());
+            if (created == true && mounted) _load();
+          },
+          icon: const Icon(Icons.add_box_outlined),
+        ),
         IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
       ]),
       body: Column(children: [
@@ -449,5 +457,103 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
       const SizedBox(width: 12),
       Flexible(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
     ]),
+  );
+}
+
+
+class _CreateProductDialog extends StatefulWidget {
+  const _CreateProductDialog();
+  @override
+  State<_CreateProductDialog> createState() => _CreateProductDialogState();
+}
+
+class _CreateProductDialogState extends State<_CreateProductDialog> {
+  final _name = TextEditingController();
+  final _office = TextEditingController();
+  final _sku = TextEditingController();
+  final _price = TextEditingController();
+  final _sale = TextEditingController();
+  final _stock = TextEditingController(text: '0');
+  final _attribute = TextEditingController(text: 'سایز');
+  final _options = TextEditingController();
+  String _type = 'simple';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _office, _sku, _price, _sale, _stock, _attribute, _options]) { c.dispose(); }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final name = _name.text.trim();
+    final price = double.tryParse(_price.text.trim());
+    final stock = int.tryParse(_stock.text.trim());
+    final saleText = _sale.text.trim();
+    final sale = saleText.isEmpty ? null : double.tryParse(saleText);
+    if (name.isEmpty || price == null || price < 0 || stock == null || stock < 0 ||
+        (saleText.isNotEmpty && (sale == null || sale < 0 || sale >= price))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام، قیمت و موجودی را درست وارد کنید؛ قیمت ویژه باید کمتر از قیمت عادی باشد.')));
+      return;
+    }
+    final options = _options.text.split(RegExp(r'[,،\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    if (_type == 'variable' && (_attribute.text.trim().isEmpty || options.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام ویژگی و حداقل یک سایز/مدل را وارد کنید.')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final dio = ProviderScope.containerOf(context).read(authedDioProvider);
+      final body = <String, dynamic>{
+        'name': name, 'type': _type, 'status': 'draft',
+        'office_code': _office.text.trim(), 'sku': _sku.text.trim(),
+        'regular_price': _price.text.trim(), 'sale_price': saleText,
+        'stock_quantity': stock,
+      };
+      if (_type == 'variable') {
+        final attr = _attribute.text.trim();
+        body['attributes'] = [{'name': attr, 'options': options}];
+        body['variations'] = options.map((v) => {
+          'attributes': {attr: v}, 'regular_price': _price.text.trim(),
+          'sale_price': saleText, 'stock_quantity': stock,
+        }).toList();
+      }
+      await dio.post<dynamic>('/products', data: body);
+      if (mounted) Navigator.pop(context, true);
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت کالا ناموفق بود.')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('افزودن کالا'),
+    content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      DropdownButtonFormField<String>(
+        value: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
+        items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))],
+        onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
+      ),
+      TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام کالا')),
+      TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر')),
+      TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
+      if (_type == 'variable') ...[
+        TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)')),
+        TextField(controller: _options, maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
+      ],
+      TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
+      TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
+      TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
+      if (_type == 'variable') const Padding(padding: EdgeInsets.only(top: 8), child: Text('در این نسخه آزمایشی قیمت و موجودی اولیه برای همه سایزها یکسان ثبت می‌شود؛ پس از ساخت می‌توان هر تنوع را جداگانه ویرایش کرد.', style: TextStyle(fontSize: 12))),
+    ]))),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف')),
+      FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'در حال ثبت...' : 'ثبت کالا')),
+    ],
   );
 }
