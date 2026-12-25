@@ -294,6 +294,24 @@ final class ProductsController
         });
     }
 
+    public static function delete_product(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \WP_Error('vipb_not_found', 'محصول پیدا نشد.', ['status' => 404]);
+            $product_id = (int) $product->get_id();
+            $name = sanitize_text_field($product->get_name());
+            $ctx = Authenticator::context();
+            if (!wp_trash_post($product_id)) {
+                return new \WP_Error('vipb_product_delete_failed', 'حذف محصول انجام نشد.', ['status' => 500]);
+            }
+            AuditLogger::log('product_trashed', 'ok', (int) $ctx['user']->ID, (int) $ctx['session']['id'],
+                ['product_id' => $product_id, 'name' => $name]);
+            Cache::invalidate();
+            return ApiGuard::ok(['deleted' => true, 'product_id' => $product_id], false);
+        });
+    }
+
     public static function update_status(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
