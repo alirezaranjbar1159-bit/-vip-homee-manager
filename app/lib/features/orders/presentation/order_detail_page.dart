@@ -195,6 +195,20 @@ class _Content extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: () => _shareOrderInvoice(context, order),
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            label: const Text('ساخت و اشتراک‌گذاری فاکتور PDF'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.gold,
+              foregroundColor: AppColors.background,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         _OrderActions(orderId: s.id, currentStatus: s.status),
         const SizedBox(height: 12),
         _OrderNotesSection(orderId: s.id),
