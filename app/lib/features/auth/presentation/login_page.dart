@@ -119,16 +119,3 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 }
-
-class _StagingBanner extends StatelessWidget {
-  const _StagingBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-      decoration: BoxDecoration(color: AppColors.warning.withAlpha(36), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.warning)),
-      child: const Text('نسخه‌ی آزمایشی (Staging) - به سایت اصلی وصل نیست', textAlign: TextAlign.center, style: TextStyle(color: AppColors.warning, fontSize: 13)),
-    );
-  }
-}
