@@ -733,8 +733,8 @@ class _CreateProductPageState extends State<_CreateProductPage> {
     final checks = <Widget>[
       _seoRow('عبارت کلیدی کانونی', keyphrase.isNotEmpty ? 'عبارت کلیدی ثبت شده است.' : 'عبارت کلیدی را وارد کن تا بررسی شروع شود.', keyphrase.isNotEmpty, warning: keyphrase.isEmpty),
       _seoRow('عبارت کلیدی در عنوان', titleHasKey ? 'عنوان شامل عبارت کلیدی است.' : 'عبارت کلیدی را در عنوان سئو قرار بده.', titleHasKey, warning: keyphrase.isEmpty),
-      _seoRow('طول عنوان سئو', titleLengthGood ? 'طول عنوان مناسب است (' + title.length.toString() + ' نویسه).' : 'عنوان ' + title.length.toString() + ' نویسه است؛ حدود ۳۰ تا ۶۰ نویسه پیشنهاد می‌شود.', titleLengthGood),
-      _seoRow('طول توضیحات متا', metaLengthGood ? 'طول توضیحات مناسب است.' : 'توضیحات ' + meta.length.toString() + ' نویسه است؛ حدود ۱۲۰ تا ۱۶۰ نویسه پیشنهاد می‌شود.', metaLengthGood),
+      _seoRow('طول عنوان سئو', titleLengthGood ? 'طول عنوان مناسب است (${title.length} نویسه).' : 'عنوان ${title.length} نویسه است؛ حدود ۳۰ تا ۶۰ نویسه پیشنهاد می‌شود.', titleLengthGood),
+      _seoRow('طول توضیحات متا', metaLengthGood ? 'طول توضیحات مناسب است.' : 'توضیحات ${meta.length} نویسه است؛ حدود ۱۲۰ تا ۱۶۰ نویسه پیشنهاد می‌شود.', metaLengthGood),
       _seoRow('عبارت کلیدی در توضیحات متا', metaHasKey ? 'عبارت کلیدی در توضیحات متا وجود دارد.' : 'عبارت کلیدی را طبیعی در توضیحات متا بیاور.', metaHasKey, warning: keyphrase.isEmpty),
       _seoRow('عبارت کلیدی در متن محصول', contentHasKey ? 'عبارت کلیدی در توضیحات دیده می‌شود.' : 'عبارت کلیدی را در توضیحات محصول استفاده کن.', contentHasKey, warning: keyphrase.isEmpty),
       _seoRow('کامل بودن توضیحات', words >= 300 ? 'متن حدود $words واژه دارد.' : 'متن حدود $words واژه دارد؛ توضیحات مفیدتر و کامل‌تر بنویس (۳۰۰ واژه معیار راهنماست).', words >= 300),
