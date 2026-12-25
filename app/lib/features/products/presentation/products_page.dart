@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,7 +46,8 @@ class _Variation {
 }
 
 class ProductsPage extends ConsumerStatefulWidget {
-  const ProductsPage({super.key});
+  const ProductsPage({super.key, this.openCreateImmediately = false});
+  final bool openCreateImmediately;
   @override
   ConsumerState<ProductsPage> createState() => _ProductsPageState();
 }
@@ -53,6 +57,11 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
   List<_Product> _items = [];
   bool _loading = true;
   bool _busy = false;
+  bool _loadingCategories = true;
+  List<Map<String, dynamic>> _categories = [];
+  int? _categoryId;
+  int? _imageId;
+  String _imageUrl = '';
   String? _error;
 
   Dio get _dio => ref.read(authedDioProvider);
@@ -61,6 +70,15 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
   void initState() {
     super.initState();
     Future.microtask(_load);
+    if (widget.openCreateImmediately) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final created = await showDialog<bool>(context: context, builder: (_) => const _CreateProductDialog());
+        if (!mounted) return;
+        if (created == true) await _load();
+        if (mounted) Navigator.of(context).pop();
+      });
+    }
   }
 
   @override
@@ -132,6 +150,28 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
       isPrice ? {'regular_price': value} : isSalePrice ? {'sale_price': value} : {'stock_quantity': int.parse(value)});
   }
 
+  Future<void> _deleteProduct(_Product product) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('حذف کالا'),
+      content: Text('«${product.name}» به زباله‌دان ووکامرس منتقل شود؟ این کار از انتشار و نمایش کالا جلوگیری می‌کند و حذف دائمی نیست.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('انتقال به زباله‌دان')),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _dio.delete<dynamic>('/products/${product.id}');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('کالا به زباله‌دان منتقل شد.')));
+      await _load();
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _toggleStatus(_Product product) async {
     final next = product.status == 'publish' ? 'draft' : 'publish';
     await _mutate(product.id, '/status', {'status': next});
@@ -159,14 +199,6 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
     final canStock = user?.can('products.update_stock') ?? false;
     return Scaffold(
       appBar: AppBar(title: const Text('مدیریت محصولات'), actions: [
-        if (canEdit) IconButton(
-          tooltip: 'افزودن کالا',
-          onPressed: _busy ? null : () async {
-            final created = await showDialog<bool>(context: context, builder: (_) => const _CreateProductDialog());
-            if (created == true && mounted) _load();
-          },
-          icon: const Icon(Icons.add_box_outlined),
-        ),
         IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
       ]),
       body: Column(children: [
@@ -253,6 +285,8 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                                 icon: const Icon(Icons.inventory_2_outlined), label: const Text('تغییر موجودی')),
                               if (canEdit) TextButton.icon(onPressed: _busy ? null : () => _toggleStatus(p),
                                 icon: const Icon(Icons.visibility_outlined), label: Text(p.status == 'publish' ? 'پیش‌نویس' : 'انتشار')),
+                              if (canEdit) TextButton.icon(onPressed: _busy ? null : () => _deleteProduct(p),
+                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent), label: const Text('حذف کالا', style: TextStyle(color: Colors.redAccent))),
                             ]),
                           ]),
                         ));
@@ -469,6 +503,11 @@ class _CreateProductDialog extends StatefulWidget {
 
 class _CreateProductDialogState extends State<_CreateProductDialog> {
   final _name = TextEditingController();
+  final _description = TextEditingController();
+  final _seoTitle = TextEditingController();
+  final _seoDescription = TextEditingController();
+  final _seoFocus = TextEditingController();
+  final _slug = TextEditingController();
   final _office = TextEditingController();
   final _sku = TextEditingController();
   final _price = TextEditingController();
@@ -480,8 +519,61 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final dio = ProviderScope.containerOf(context).read(authedDioProvider);
+      final response = await dio.get<dynamic>('/product-categories');
+      final data = response.data;
+      if (data is Map && data['items'] is List) {
+        if (mounted) setState(() {
+          _categories = (data['items'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+          _loadingCategories = false;
+        });
+      } else if (mounted) setState(() => _loadingCategories = false);
+    } catch (_) {
+      if (mounted) setState(() => _loadingCategories = false);
+    }
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حجم عکس باید حداکثر ۵ مگابایت باشد.')));
+        return;
+      }
+      setState(() => _busy = true);
+      final dio = ProviderScope.containerOf(context).read(authedDioProvider);
+      final response = await dio.post<dynamic>('/products/media', data: {
+        'filename': picked.name,
+        'image_base64': base64Encode(bytes),
+      });
+      final data = response.data;
+      if (data is Map && data['image_id'] != null) {
+        if (mounted) setState(() {
+          _imageId = (data['image_id'] as num).toInt();
+          _imageUrl = (data['url'] ?? '').toString();
+        });
+      }
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انتخاب یا بارگذاری عکس انجام نشد.')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   void dispose() {
-    for (final c in [_name, _office, _sku, _price, _sale, _stock, _attribute, _options]) { c.dispose(); }
+    for (final c in [_name, _description, _seoTitle, _seoDescription, _seoFocus, _slug, _office, _sku, _price, _sale, _stock, _attribute, _options]) { c.dispose(); }
     for (final fields in _variationFields.values) { fields.dispose(); }
     super.dispose();
   }
@@ -547,6 +639,10 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
       final body = <String, dynamic>{
         'name': name, 'type': _type, 'status': 'draft',
         'office_code': _office.text.trim(), 'sku': _sku.text.trim(),
+        'description': _description.text.trim(), 'category_ids': _categoryId == null ? <int>[] : <int>[_categoryId!],
+        'image_id': _imageId, 'seo_title': _seoTitle.text.trim(),
+        'seo_description': _seoDescription.text.trim(), 'seo_focus_keyphrase': _seoFocus.text.trim(),
+        'slug': _slug.text.trim(),
       };
       if (_type == 'simple') {
         body.addAll({
@@ -591,6 +687,20 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
           onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
         ),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام کالا')),
+        TextField(controller: _description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'توضیحات کالا')),
+        if (_loadingCategories) const LinearProgressIndicator(),
+        DropdownButtonFormField<int?>(
+          initialValue: _categoryId,
+          decoration: const InputDecoration(labelText: 'دسته‌بندی محصول'),
+          items: [const DropdownMenuItem<int?>(value: null, child: Text('بدون دسته‌بندی')), ..._categories.map((category) => DropdownMenuItem<int?>(value: (category['id'] as num).toInt(), child: Text((category['name'] ?? '').toString())))],
+          onChanged: _busy ? null : (value) => setState(() => _categoryId = value),
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          if (_imageUrl.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(_imageUrl, width: 68, height: 68, fit: BoxFit.cover)),
+          const SizedBox(width: 10),
+          OutlinedButton.icon(onPressed: _busy ? null : _pickImage, icon: const Icon(Icons.photo_library_outlined), label: Text(_imageId == null ? 'افزودن عکس از گالری' : 'تغییر عکس')),
+        ]),
         TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر')),
         TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
         if (_type == 'variable') ...[
@@ -607,6 +717,18 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
           TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
           TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
         ],
+        const SizedBox(height: 8),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('تنظیمات Yoast SEO'),
+          subtitle: const Text('اختیاری؛ برای بهینه‌سازی نمایش در گوگل'),
+          children: [
+            TextField(controller: _seoTitle, decoration: const InputDecoration(labelText: 'عنوان سئو')),
+            TextField(controller: _seoDescription, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیحات متا')),
+            TextField(controller: _seoFocus, decoration: const InputDecoration(labelText: 'عبارت کلیدی کانونی')),
+            TextField(controller: _slug, decoration: const InputDecoration(labelText: 'نامک / آدرس محصول')),
+          ],
+        ),
       ]))),
       actions: [
         TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف')),
