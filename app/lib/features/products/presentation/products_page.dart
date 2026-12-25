@@ -159,6 +159,14 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
     final canStock = user?.can('products.update_stock') ?? false;
     return Scaffold(
       appBar: AppBar(title: const Text('مدیریت محصولات'), actions: [
+        if (canEdit) IconButton(
+          tooltip: 'افزودن کالا',
+          onPressed: _busy ? null : () async {
+            final created = await showDialog<bool>(context: context, builder: (_) => const _CreateProductDialog());
+            if (created == true && mounted) _load();
+          },
+          icon: const Icon(Icons.add_box_outlined),
+        ),
         IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
       ]),
       body: Column(children: [
@@ -450,4 +458,167 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
       Flexible(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
     ]),
   );
+}
+
+
+class _CreateProductDialog extends StatefulWidget {
+  const _CreateProductDialog();
+  @override
+  State<_CreateProductDialog> createState() => _CreateProductDialogState();
+}
+
+class _CreateProductDialogState extends State<_CreateProductDialog> {
+  final _name = TextEditingController();
+  final _office = TextEditingController();
+  final _sku = TextEditingController();
+  final _price = TextEditingController();
+  final _sale = TextEditingController();
+  final _stock = TextEditingController(text: '0');
+  final _attribute = TextEditingController(text: 'سایز');
+  final _options = TextEditingController();
+  String _type = 'simple';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _office, _sku, _price, _sale, _stock, _attribute, _options]) { c.dispose(); }
+    for (final fields in _variationFields.values) { fields.dispose(); }
+    super.dispose();
+  }
+
+  final Map<String, _VariationCreateFields> _variationFields = {};
+
+  List<String> get _parsedOptions => _options.text
+      .split(RegExp(r'[,،\\n]'))
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
+
+  void _syncVariationFields(List<String> options) {
+    for (final option in options) {
+      _variationFields.putIfAbsent(option, () => _VariationCreateFields());
+    }
+    final removed = _variationFields.keys.where((key) => !options.contains(key)).toList();
+    for (final key in removed) {
+      _variationFields.remove(key)?.dispose();
+    }
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final name = _name.text.trim();
+    final options = _parsedOptions;
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام کالا را وارد کنید.')));
+      return;
+    }
+    if (_type == 'simple') {
+      final price = double.tryParse(_price.text.trim());
+      final stock = int.tryParse(_stock.text.trim());
+      final saleText = _sale.text.trim();
+      final sale = saleText.isEmpty ? null : double.tryParse(saleText);
+      if (price == null || price < 0 || stock == null || stock < 0 ||
+          (saleText.isNotEmpty && (sale == null || sale < 0 || sale >= price))) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت و موجودی را درست وارد کنید؛ قیمت ویژه باید کمتر از قیمت عادی باشد.')));
+        return;
+      }
+    } else {
+      if (_attribute.text.trim().isEmpty || options.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام ویژگی و حداقل یک سایز/مدل را وارد کنید.')));
+        return;
+      }
+      for (final option in options) {
+        final fields = _variationFields[option]!;
+        final price = double.tryParse(fields.price.text.trim());
+        final stock = int.tryParse(fields.stock.text.trim());
+        final saleText = fields.sale.text.trim();
+        final sale = saleText.isEmpty ? null : double.tryParse(saleText);
+        if (price == null || price < 0 || stock == null || stock < 0 ||
+            (saleText.isNotEmpty && (sale == null || sale < 0 || sale >= price))) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('قیمت و موجودی مدل «$option» را بررسی کنید.')));
+          return;
+        }
+      }
+    }
+    setState(() => _busy = true);
+    try {
+      final dio = ProviderScope.containerOf(context).read(authedDioProvider);
+      final body = <String, dynamic>{
+        'name': name, 'type': _type, 'status': 'draft',
+        'office_code': _office.text.trim(), 'sku': _sku.text.trim(),
+      };
+      if (_type == 'simple') {
+        body.addAll({
+          'regular_price': _price.text.trim(),
+          'sale_price': _sale.text.trim(),
+          'stock_quantity': int.parse(_stock.text.trim()),
+        });
+      } else {
+        final attr = _attribute.text.trim();
+        body['attributes'] = [{'name': attr, 'options': options}];
+        body['variations'] = options.map((option) {
+          final fields = _variationFields[option]!;
+          return {
+            'attributes': {attr: option},
+            'regular_price': fields.price.text.trim(),
+            'sale_price': fields.sale.text.trim(),
+            'stock_quantity': int.parse(fields.stock.text.trim()),
+          };
+        }).toList();
+      }
+      await dio.post<dynamic>('/products', data: body);
+      if (mounted) Navigator.pop(context, true);
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت کالا ناموفق بود.')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final options = _parsedOptions;
+    _syncVariationFields(options);
+    return AlertDialog(
+      title: const Text('افزودن کالا'),
+      content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          initialValue: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
+          items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))],
+          onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
+        ),
+        TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام کالا')),
+        TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر')),
+        TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
+        if (_type == 'variable') ...[
+          TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)')),
+          TextField(controller: _options, onChanged: (_) => setState(() {}), maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
+          for (final option in options) ...[
+            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 14, bottom: 4), child: Text('مدل / سایز: $option', style: const TextStyle(fontWeight: FontWeight.bold)))),
+            TextField(controller: _variationFields[option]!.price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
+            TextField(controller: _variationFields[option]!.sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
+            TextField(controller: _variationFields[option]!.stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی این مدل')),
+          ],
+        ] else ...[
+          TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
+          TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
+          TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
+        ],
+      ]))),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف')),
+        FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'در حال ثبت...' : 'ثبت کالا')),
+      ],
+    );
+  }
+}
+
+class _VariationCreateFields {
+  final price = TextEditingController();
+  final sale = TextEditingController();
+  final stock = TextEditingController(text: '0');
+  void dispose() { price.dispose(); sale.dispose(); stock.dispose(); }
 }

@@ -136,7 +136,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('35 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 10 product + 2 sales + 5 staff routes)', count($reg) === 35);
+    check('36 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 11 product + 2 sales + 5 staff routes)', count($reg) === 36);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -144,13 +144,13 @@ namespace {
     $productRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/products') === 0;
     }));
-    check('ten product routes are registered', count($productRoutes) === 10);
+    check('eleven product routes are registered, including product creation', count($productRoutes) === 11);
     check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'GET' && !$r['guarded'];
     })) === 3);
-    check('all seven product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
+    check('all eight product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
-    })) === 7);
+    })) === 8);
     check('office-code route is a separately guarded product mutation', count(array_filter($productRoutes, static function ($r) {
         return $r['path'] === '/products/(?P<id>\\d{1,12})/office-code'
             && $r['methods'] === 'POST' && $r['guarded'];
@@ -178,12 +178,12 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all fourteen store mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all sixteen data mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 15);
+    })) === 16);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 35);
+    })) === 36);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
