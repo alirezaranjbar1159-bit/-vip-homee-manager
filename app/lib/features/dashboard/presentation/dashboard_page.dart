@@ -19,6 +19,7 @@ import '../../orders/presentation/orders_providers.dart';
 import '../../products/presentation/products_page.dart';
 import '../../sales/presentation/in_person_sale_page.dart';
 import '../../staff/presentation/staff_page.dart';
+import '../../notifications/presentation/notification_bell.dart';
 import '../domain/dashboard_models.dart';
 
 class DashboardPage extends ConsumerWidget {
@@ -229,6 +230,7 @@ class _Header extends ConsumerWidget {
             ],
           ),
         ),
+        NotificationBell(userId: user.id.toString()),
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_horiz_rounded, color: AppColors.gold, size: 27),
           color: AppColors.surfaceHigh,

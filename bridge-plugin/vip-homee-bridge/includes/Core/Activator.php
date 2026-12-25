@@ -59,6 +59,20 @@ final class Activator
   KEY user_device (user_id,device_id)
 ) {$charset};");
 
+        dbDelta("CREATE TABLE {$wpdb->prefix}vipb_notifications (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  event_key varchar(100) NOT NULL,
+  event_type varchar(24) NOT NULL,
+  order_id bigint(20) unsigned NOT NULL,
+  order_number varchar(64) NOT NULL DEFAULT '',
+  title varchar(190) NOT NULL,
+  created_at bigint(20) unsigned NOT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY event_key (event_key),
+  KEY created_at (created_at),
+  KEY order_id (order_id)
+) {$charset};");
+
         dbDelta("CREATE TABLE {$wpdb->prefix}vipb_audit (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   created_at bigint(20) unsigned NOT NULL,

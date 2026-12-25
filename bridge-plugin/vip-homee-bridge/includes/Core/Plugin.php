@@ -26,6 +26,9 @@ final class Plugin
         add_filter('rest_post_dispatch', [self::class, 'harden_headers'], 10, 3);
         add_action('vipb_daily_cleanup', [self::class, 'cleanup']);
         add_action('admin_notices', [self::class, 'woocommerce_notice']);
+        // Persist only the two important in-app events: newly-created and cancelled orders.
+        add_action('woocommerce_new_order', [self::class, 'record_new_order_notification'], 20, 2);
+        add_action('woocommerce_order_status_cancelled', [self::class, 'record_cancelled_order_notification'], 20, 2);
         // Any order change retires the short-lived server-side caches of the dashboard / order list.
         foreach (['woocommerce_new_order', 'woocommerce_update_order', 'woocommerce_order_status_changed', 'woocommerce_trash_order', 'woocommerce_delete_order'] as $hook) {
             add_action($hook, [Cache::class, 'invalidate']);
@@ -37,6 +40,40 @@ final class Plugin
         if (is_admin()) {
             (new SettingsPage())->hook();
         }
+    }
+
+    /** Save a deduplicated event; no customer contact data is stored in the notification feed. */
+    private static function save_order_notification(string $type, $order_id, $order = null): void
+    {
+        global $wpdb;
+        $id = absint($order_id);
+        $order = $order instanceof \\WC_Order ? $order : wc_get_order($id);
+        if ($id < 1 || !$order instanceof \\WC_Order || $order->get_type() !== 'shop_order') {
+            return;
+        }
+        $cancelled = $type === 'cancelled';
+        $wpdb->insert(
+            $wpdb->prefix . 'vipb_notifications',
+            [
+                'event_key' => $type . ':' . $id,
+                'event_type' => $type,
+                'order_id' => $id,
+                'order_number' => (string) $order->get_order_number(),
+                'title' => $cancelled ? 'لغو سفارش' : 'سفارش جدید',
+                'created_at' => time(),
+            ],
+            ['%s', '%s', '%d', '%s', '%s', '%d']
+        );
+    }
+
+    public static function record_new_order_notification($order_id, $order = null): void
+    {
+        self::save_order_notification('new_order', $order_id, $order);
+    }
+
+    public static function record_cancelled_order_notification($order_id, $order = null): void
+    {
+        self::save_order_notification('cancelled', $order_id, $order);
     }
 
     /** Capture product quantities before WooCommerce restores cancelled-order stock. */

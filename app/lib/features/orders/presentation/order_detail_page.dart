@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
@@ -24,7 +25,16 @@ class OrderDetailPage extends ConsumerWidget {
     final title = number.isEmpty ? 'جزئیات سفارش' : 'سفارش ${toPersianDigits('#$number')}';
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            tooltip: 'اشتراک‌گذاری فاکتور',
+            onPressed: detail.valueOrNull == null ? null : () => _shareOrderInvoice(detail.valueOrNull!),
+            icon: const Icon(Icons.share_outlined, color: AppColors.gold),
+          ),
+        ],
+      ),
       body: detail.when(
         loading: () => const LoadingView(message: 'در حال دریافت سفارش...'),
         error: (e, _) => ErrorView(
@@ -385,4 +395,33 @@ class _AddressCard extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+Future<void> _shareOrderInvoice(OrderDetail order) async {
+  final s = order.summary;
+  final currency = s.currency;
+  final lines = <String>[
+    'فاکتور فروشگاه VIP HOMEE',
+    'شماره سفارش: ${toPersianDigits(s.number)}',
+    'تاریخ: ${formatJalaliDateTime(s.dateCreated)}',
+    'وضعیت: ${orderStatusLabel(s.status, s.statusLabel)}',
+    'مشتری: ${s.customerName.isEmpty ? '-' : s.customerName}',
+    if (order.contactVisible && order.customerPhone.isNotEmpty) 'تلفن: ${toPersianDigits(order.customerPhone)}',
+    '--------------------------------',
+    'اقلام سفارش:',
+    for (final item in order.items)
+      '${item.name} | تعداد: ${toPersianDigits(item.quantity)} | مبلغ: ${formatMoney(item.total, currency)}',
+    '--------------------------------',
+    'جمع اقلام: ${formatMoney(order.totals.subtotal, currency)}',
+    if (!OrderTotals.isZero(order.totals.discount)) 'تخفیف: ${formatMoney(order.totals.discount, currency)}',
+    if (!OrderTotals.isZero(order.totals.shipping)) 'هزینه ارسال: ${formatMoney(order.totals.shipping, currency)}',
+    if (!OrderTotals.isZero(order.totals.tax)) 'مالیات: ${formatMoney(order.totals.tax, currency)}',
+    'مبلغ نهایی: ${formatMoney(order.totals.total, currency)}',
+    'روش پرداخت: ${order.paymentMethod.isEmpty ? s.paymentMethodTitle : order.paymentMethod}',
+    'وضعیت پرداخت: ${order.isPaid ? 'پرداخت‌شده' : 'پرداخت‌نشده'}',
+    '--------------------------------',
+    'viphomee.ir',
+  ];
+  await Share.share(lines.join('\\n'), subject: 'فاکتور سفارش ${s.number} - VIP HOMEE');
 }

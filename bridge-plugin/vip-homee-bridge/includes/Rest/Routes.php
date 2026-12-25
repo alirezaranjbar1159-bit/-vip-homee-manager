@@ -24,6 +24,9 @@ final class Routes
 
         self::add('/me', 'GET', [MeController::class, 'show'], Authenticator::guard());
 
+        // In-app notification inbox: new orders and cancellations only.
+        self::add('/notifications', 'GET', [NotificationsController::class, 'index'], Authenticator::guard('orders.view'));
+
         // Stage 2 - read-only store data (WooCommerce required)
         self::add('/dashboard/summary', 'GET', [DashboardController::class, 'summary'], Authenticator::guard('dashboard.view'));
         self::add('/orders', 'GET', [OrdersController::class, 'index'], Authenticator::guard('orders.view'));

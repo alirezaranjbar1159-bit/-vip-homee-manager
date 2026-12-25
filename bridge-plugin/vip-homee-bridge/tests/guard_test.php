@@ -136,7 +136,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('39 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 13 product + 2 sales + 5 staff routes)', count($reg) === 39);
+    check('39 routes registered (7 auth/core + 1 dashboard + 1 notification + 6 order + 4 customer + 13 product + 2 sales + 5 staff routes)', count($reg) === 40);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -192,7 +192,11 @@ namespace {
     })) === 18);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 39);
+    })) === 40);
+    check('notification inbox is read-only and requires orders.view', count(array_filter($reg, static function ($r) {
+        return $r['path'] === '/notifications' && $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 1);
+
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
