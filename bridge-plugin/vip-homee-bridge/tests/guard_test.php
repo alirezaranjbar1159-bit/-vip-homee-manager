@@ -150,7 +150,7 @@ namespace {
     })) === 3);
     check('nine product POST routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
-    })) === 10);
+    })) === 9);
     check('product deletion is a separately guarded DELETE route', count(array_filter($productRoutes, static function ($r) {
         return $r['path'] === '/products/(?P<id>\\\\d{1,12})' && $r['methods'] === 'DELETE' && $r['guarded'];
     })) === 1);
@@ -229,7 +229,7 @@ namespace {
     check('staff route count is exactly five', count($staffRoutes) === 5);
     check('staff mutation routes use numeric WordPress user IDs', count(array_filter($staffRoutes, static function ($r) { return strpos($r['path'], '/staff/(?P<id>\\d{1,12})') === 0; })) === 3);
     $productRoutes = array_values(array_filter($reg, static function ($r) { return strpos($r['path'], '/products') === 0; }));
-    check('product detail and mutation routes use numeric WooCommerce product IDs', count(array_filter($productRoutes, static function ($r) { return strpos($r['path'], '/products/(?P<id>\\d{1,12})') === 0; })) === 9);
+    check('product detail and mutation routes use numeric WooCommerce product IDs', count(array_filter($productRoutes, static function ($r) { return strpos($r['path'], '/products/(?P<id>\\d{1,12})') === 0; })) === 10);
 
     // --- Routes::add with a hypothetical future write route and a read route
     $GLOBALS['vipb_registered'] = [];
