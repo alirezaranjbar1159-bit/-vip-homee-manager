@@ -99,7 +99,7 @@ final class ProductsController
             $items = [];
             foreach ($product->get_children() as $variation_id) {
                 $variation = wc_get_product((int) $variation_id);
-                if (!($variation instanceof \WC_Product_Variation)) {
+                if (!($variation instanceof \WC_Product_Variation) || !$variation->variation_is_visible()) {
                     continue;
                 }
                 $labels = [];
