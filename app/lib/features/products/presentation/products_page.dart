@@ -782,7 +782,7 @@ class _CreateProductPageState extends State<_CreateProductPage> {
             _spaced(TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)'))),
             _spaced(TextField(controller: _options, onChanged: (_) => setState(() {}), maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰'))),
             for (final option in options) ...[
-              const Divider(color: AppColors.border),
+              const Divider(color: AppColors.goldBorder),
               Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('مدل / سایز: $option', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldLight))),
               _spaced(TextField(controller: _variationFields[option]!.price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی'))),
               _spaced(TextField(controller: _variationFields[option]!.sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)'))),
