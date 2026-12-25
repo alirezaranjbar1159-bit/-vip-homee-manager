@@ -134,7 +134,7 @@ class _DashboardContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionHeading(title: 'نمای کلی فروشگاه', subtitle: 'خلاصه عملکرد و دسترسی سریع'),
+        const _SectionHeading(title: 'نمای کلی فروشگاه', subtitle: 'خلاصه عملکرد و دسترسی سریع'),
         const SizedBox(height: 12),
         _MetricsGrid(data: data, canOrders: canOrders),
         if (canOrders && data.statuses != null) ...[
@@ -142,7 +142,7 @@ class _DashboardContent extends StatelessWidget {
           _UrgentActions(statuses: data.statuses!, onOpenOrders: onOpenOrders),
         ],
         const SizedBox(height: 22),
-        _SectionHeading(title: 'دسترسی سریع', subtitle: 'ابزارهای پرکاربرد مدیریت فروشگاه'),
+        const _SectionHeading(title: 'دسترسی سریع', subtitle: 'ابزارهای پرکاربرد مدیریت فروشگاه'),
         const SizedBox(height: 12),
         _ShortcutGrid(
           items: [
