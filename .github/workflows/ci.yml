@@ -101,7 +101,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # Android Lint bundled with the generated Flutter/AGP toolchain calls
+          # List.removeLast(), which is part of the Java 21 collection API.
+          # Running this release build on JDK 17 crashes lintVitalAnalyzeRelease.
+          java-version: "21"
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
