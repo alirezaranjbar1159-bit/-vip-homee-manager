@@ -152,7 +152,7 @@ namespace {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 9);
     check('product deletion is a separately guarded DELETE route', count(array_filter($productRoutes, static function ($r) {
-        return $r['path'] === '/products/(?P<id>\\\\d{1,12})' && $r['methods'] === 'DELETE' && $r['guarded'];
+        return $r['path'] === '/products/(?P<id>\\d{1,12})' && $r['methods'] === 'DELETE' && $r['guarded'];
     })) === 1);
     check('media upload is a separately guarded product mutation', count(array_filter($productRoutes, static function ($r) {
         return $r['path'] === '/products/media' && $r['methods'] === 'POST' && $r['guarded'];
