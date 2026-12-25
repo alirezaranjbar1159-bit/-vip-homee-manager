@@ -437,16 +437,16 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
           children: [
             pw.Container(
               padding: const pw.EdgeInsets.all(16),
-              decoration: pw.BoxDecoration(
+              decoration: const pw.BoxDecoration(
                 color: PdfColor.fromInt(0xFF171B1B),
                 borderRadius: pw.BorderRadius.circular(10),
               ),
               child: pw.Column(children: [
-                pw.Text('VIP HOMEE', style: pw.TextStyle(color: PdfColors.amber300, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                pw.Text('VIP HOMEE', style: const pw.TextStyle(color: PdfColors.amber300, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                const pw.SizedBox(height: 5),
+                pw.Text('فاکتور فروش', style: const pw.TextStyle(color: PdfColors.white, fontSize: 15)),
                 pw.SizedBox(height: 5),
-                pw.Text('فاکتور فروش', style: pw.TextStyle(color: PdfColors.white, fontSize: 15)),
-                pw.SizedBox(height: 5),
-                pw.Text('شماره سفارش: ' + toPersianDigits(s.number), style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
+                pw.Text('شماره سفارش: ${toPersianDigits(s.number)}', style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
               ]),
             ),
             pw.SizedBox(height: 16),
@@ -456,7 +456,7 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
             if (order.contactVisible && order.customerPhone.isNotEmpty)
               detailRow('شماره تماس', toPersianDigits(order.customerPhone)),
             pw.Divider(color: PdfColors.grey400),
-            pw.Text('اقلام سفارش', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+            pw.Text('اقلام سفارش', style: const pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 8),
             for (var i = 0; i < order.items.length; i++) ...[
               pw.Container(
@@ -465,9 +465,9 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
                   border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
                 ),
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-                  pw.Text(order.items[i].name, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                  pw.SizedBox(height: 3),
-                  detailRow('تعداد: ' + toPersianDigits(order.items[i].quantity),
+                  pw.Text(order.items[i].name, style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                  const pw.SizedBox(height: 3),
+                  detailRow('تعداد: ${toPersianDigits(order.items[i].quantity)}',
                     formatMoney(order.items[i].total, currency)),
                 ]),
               ),
@@ -475,7 +475,7 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
             pw.SizedBox(height: 12),
             detailRow('جمع اقلام', formatMoney(order.totals.subtotal, currency)),
             if (!OrderTotals.isZero(order.totals.discount))
-              detailRow('تخفیف', '− ' + formatMoney(order.totals.discount, currency)),
+              detailRow('تخفیف', '− ${formatMoney(order.totals.discount, currency)}'),
             if (!OrderTotals.isZero(order.totals.shipping))
               detailRow('هزینه ارسال', formatMoney(order.totals.shipping, currency)),
             if (!OrderTotals.isZero(order.totals.tax))
@@ -486,7 +486,7 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
             detailRow('وضعیت پرداخت', order.isPaid ? 'پرداخت‌شده' : 'پرداخت‌نشده'),
             if (order.shipping.lines.isNotEmpty) ...[
               pw.SizedBox(height: 10),
-              pw.Text('نشانی ارسال', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              pw.Text('نشانی ارسال', style: const pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
               pw.Text(order.shipping.lines.join('، '), style: const pw.TextStyle(fontSize: 9)),
             ],
             pw.SizedBox(height: 18),
@@ -499,7 +499,7 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
 
   await Printing.sharePdf(
     bytes: await document.save(),
-    filename: 'VIP-HOMEE-invoice-' + s.number + '.pdf',
+    filename: 'VIP-HOMEE-invoice-${s.number}.pdf',
   );
   } catch (_) {
     if (context.mounted) {
