@@ -1,4 +1,4 @@
-# مستندات API — Bridge نسخه ۰.۲.۷ (api_version = 1)
+# مستندات API — Bridge نسخه ۰.۲.۹ (api_version = 1)
 
 پایه: `https://<سایت>/wp-json/vipmanager/v1` — همه‌ی پاسخ‌ها JSON و با `Cache-Control: no-store`.
 خطاها در قالب استاندارد وردپرس‌اند: `{"code": "...", "message": "...", "data": {"status": N}}`.
@@ -60,6 +60,9 @@ customers: { registered: int }
 فروش = سفارش‌های با وضعیت «پرداخت‌شده» (`wc_get_is_paid_statuses()`، پیش‌فرض processing و completed) منهای بازگشت وجه. مبالغ **رشته‌ی اعشاری** هستند، نه عدد اعشاری. `truncated=true` یعنی تعداد سفارش‌ها از سقف ۳۰۰۰ بیشتر بود و مبالغ حداقل مقدار واقعی‌اند.
 کش سمت سرور ۳۰ ثانیه (هدر `X-VIPB-Cache: HIT|MISS`) و با هر تغییر سفارش ابطال می‌شود؛ کلید کش شامل واریانت مجوز است.
 خطاها: 400 `vipb_invalid_request` (refresh نامعتبر)؛ 503 `vipb_woocommerce_missing`؛ 500 `vipb_server_error`.
+
+### GET `/notifications` — مجوز `orders.view` (فقط‌خواندنی)
+فهرست حداکثر ۵۰ رویداد مهم برنامه، جدیدترین اول: ثبت سفارش جدید و لغو سفارش. هر مورد شامل `id, type, order_id, order_number, title, created_at` است. این مسیر هیچ داده‌ی تماس مشتری را برنمی‌گرداند. خوانده‌شدن اعلان در اپ و به‌صورت محلی برای همان حساب نگهداری می‌شود؛ رویدادها در جدول مستقل Bridge ذخیره می‌شوند.
 
 ### GET `/orders` — مجوز `orders.view` (فقط‌خواندنی)
 پارامترها: `page` (۱..۱۰۰۰۰، پیش‌فرض ۱)، `per_page` (۱..۵۰، پیش‌فرض ۲۰)، `status` (اسلاگ مثل `processing`، با/بدون `wc-`، یا `any`)، `today=1` (فقط سفارش‌های ثبت‌شده از ابتدای امروز تا انتهای امروز به وقت فروشگاه)، `refresh=1`. مرتب‌سازی: جدیدترین اول. وضعیت‌های `checkout-draft/auto-draft/draft/trash` هرگز نمایش داده نمی‌شوند.

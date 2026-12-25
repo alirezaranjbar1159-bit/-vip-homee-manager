@@ -17,7 +17,8 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   intl: any
   image_picker: ^1.2.0
-  share_plus: ^10.1.4
+  pdf: ^3.11.3
+  printing: ^5.14.2
 
 dev_dependencies:
   flutter_test:

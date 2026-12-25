@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
@@ -400,28 +402,102 @@ class _AddressCard extends StatelessWidget {
 
 Future<void> _shareOrderInvoice(OrderDetail order) async {
   final s = order.summary;
+  final font = await PdfGoogleFonts.notoNaskhArabicRegular();
+  final document = pw.Document();
   final currency = s.currency;
-  final lines = <String>[
-    'فاکتور فروشگاه VIP HOMEE',
-    'شماره سفارش: ${toPersianDigits(s.number)}',
-    'تاریخ: ${formatJalaliDateTime(s.dateCreated)}',
-    'وضعیت: ${orderStatusLabel(s.status, s.statusLabel)}',
-    'مشتری: ${s.customerName.isEmpty ? '-' : s.customerName}',
-    if (order.contactVisible && order.customerPhone.isNotEmpty) 'تلفن: ${toPersianDigits(order.customerPhone)}',
-    '--------------------------------',
-    'اقلام سفارش:',
-    for (final item in order.items)
-      '${item.name} | تعداد: ${toPersianDigits(item.quantity)} | مبلغ: ${formatMoney(item.total, currency)}',
-    '--------------------------------',
-    'جمع اقلام: ${formatMoney(order.totals.subtotal, currency)}',
-    if (!OrderTotals.isZero(order.totals.discount)) 'تخفیف: ${formatMoney(order.totals.discount, currency)}',
-    if (!OrderTotals.isZero(order.totals.shipping)) 'هزینه ارسال: ${formatMoney(order.totals.shipping, currency)}',
-    if (!OrderTotals.isZero(order.totals.tax)) 'مالیات: ${formatMoney(order.totals.tax, currency)}',
-    'مبلغ نهایی: ${formatMoney(order.totals.total, currency)}',
-    'روش پرداخت: ${order.paymentMethod.isEmpty ? s.paymentMethodTitle : order.paymentMethod}',
-    'وضعیت پرداخت: ${order.isPaid ? 'پرداخت‌شده' : 'پرداخت‌نشده'}',
-    '--------------------------------',
-    'viphomee.ir',
-  ];
-  await Share.share(lines.join('\\n'), subject: 'فاکتور سفارش ${s.number} - VIP HOMEE');
+
+  pw.Widget detailRow(String label, String value, {bool emphasize = false}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 4),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            child: pw.Text(value, textAlign: pw.TextAlign.left,
+              style: pw.TextStyle(fontSize: 10, fontWeight: emphasize ? pw.FontWeight.bold : pw.FontWeight.normal)),
+          ),
+          pw.SizedBox(width: 12),
+          pw.Text(label, textAlign: pw.TextAlign.right,
+            style: pw.TextStyle(fontSize: 10, fontWeight: emphasize ? pw.FontWeight.bold : pw.FontWeight.normal)),
+        ],
+      ),
+    );
+  }
+
+  document.addPage(pw.MultiPage(
+    pageFormat: PdfPageFormat.a4,
+    theme: pw.ThemeData.withFont(base: font, bold: font),
+    margin: const pw.EdgeInsets.all(34),
+    build: (context) => [
+      pw.Directionality(
+        textDirection: pw.TextDirection.rtl,
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.all(16),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromInt(0xFF171B1B),
+                borderRadius: pw.BorderRadius.circular(10),
+              ),
+              child: pw.Column(children: [
+                pw.Text('VIP HOMEE', style: pw.TextStyle(color: PdfColors.amber300, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                pw.SizedBox(height: 5),
+                pw.Text('فاکتور فروش', style: pw.TextStyle(color: PdfColors.white, fontSize: 15)),
+                pw.SizedBox(height: 5),
+                pw.Text('شماره سفارش: ' + toPersianDigits(s.number), style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
+              ]),
+            ),
+            pw.SizedBox(height: 16),
+            detailRow('تاریخ ثبت', formatJalaliDateTime(s.dateCreated)),
+            detailRow('وضعیت سفارش', orderStatusLabel(s.status, s.statusLabel)),
+            detailRow('نام مشتری', s.customerName.isEmpty ? '-' : s.customerName),
+            if (order.contactVisible && order.customerPhone.isNotEmpty)
+              detailRow('شماره تماس', toPersianDigits(order.customerPhone)),
+            pw.Divider(color: PdfColors.grey400),
+            pw.Text('اقلام سفارش', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 8),
+            for (var i = 0; i < order.items.length; i++) ...[
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(vertical: 7),
+                decoration: const pw.BoxDecoration(
+                  border: pw.Border(bottom: pw.BorderSide(color: PdfColors.grey300, width: 0.5)),
+                ),
+                child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                  pw.Text(order.items[i].name, style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 3),
+                  detailRow('تعداد: ' + toPersianDigits(order.items[i].quantity),
+                    formatMoney(order.items[i].total, currency)),
+                ]),
+              ),
+            ],
+            pw.SizedBox(height: 12),
+            detailRow('جمع اقلام', formatMoney(order.totals.subtotal, currency)),
+            if (!OrderTotals.isZero(order.totals.discount))
+              detailRow('تخفیف', '− ' + formatMoney(order.totals.discount, currency)),
+            if (!OrderTotals.isZero(order.totals.shipping))
+              detailRow('هزینه ارسال', formatMoney(order.totals.shipping, currency)),
+            if (!OrderTotals.isZero(order.totals.tax))
+              detailRow('مالیات', formatMoney(order.totals.tax, currency)),
+            pw.Divider(color: PdfColors.grey500),
+            detailRow('مبلغ نهایی', formatMoney(order.totals.total, currency), emphasize: true),
+            detailRow('روش پرداخت', s.paymentMethodTitle.isEmpty ? order.paymentMethod : s.paymentMethodTitle),
+            detailRow('وضعیت پرداخت', order.isPaid ? 'پرداخت‌شده' : 'پرداخت‌نشده'),
+            if (order.shipping.lines.isNotEmpty) ...[
+              pw.SizedBox(height: 10),
+              pw.Text('نشانی ارسال', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+              pw.Text(order.shipping.lines.join('، '), style: const pw.TextStyle(fontSize: 9)),
+            ],
+            pw.SizedBox(height: 18),
+            pw.Center(child: pw.Text('viphomee.ir', style: const pw.TextStyle(fontSize: 10))),
+          ],
+        ),
+      ),
+    ],
+  ));
+
+  await Printing.sharePdf(
+    bytes: await document.save(),
+    filename: 'VIP-HOMEE-invoice-' + s.number + '.pdf',
+  );
 }

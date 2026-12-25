@@ -1,13 +1,17 @@
 === VIP HOMEE Bridge ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 0.2.8
+Stable tag: 0.2.9
 License: GPLv2 or later
 
 API امن مخصوص اپلیکیشن اندروید VIP HOMEE Manager (ورود، توکن، سلامت، حالت فقط‌خواندنی، صفحه‌ی تنظیمات مدیر).
 مستقل از ربات بله و افزونه‌ی VIP HOMEE Manager. به جدول‌های ووکامرس چیزی اضافه یا از آن‌ها تغییر نمی‌دهد.
 
 == Changelog ==
+= 0.2.9 =
+* Add a persistent, read-only in-app notification feed for new and cancelled WooCommerce orders.
+* Keep notification records free of customer contact details and deduplicate each event per order.
+
 = 0.2.7 =
 * Add a unique manual office code to each product and search the catalogue by that code.
 * Allow authorized managers to set, update, or clear the office code from product details.
