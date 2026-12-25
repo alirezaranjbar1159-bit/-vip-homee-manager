@@ -41,8 +41,9 @@ final class ProductCreateController
             }
             if (!function_exists('wp_upload_bits')) {
                 require_once ABSPATH . 'wp-admin/includes/file.php';
+            }
+            if (!function_exists('wp_generate_attachment_metadata')) {
                 require_once ABSPATH . 'wp-admin/includes/image.php';
-                require_once ABSPATH . 'wp-admin/includes/media.php';
             }
             $upload = wp_upload_bits($filename, null, $binary);
             if (!empty($upload['error'])) return new \WP_Error('vipb_image_upload_failed', 'بارگذاری تصویر انجام نشد.', ['status' => 500]);
