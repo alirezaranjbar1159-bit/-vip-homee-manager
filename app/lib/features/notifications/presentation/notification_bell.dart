@@ -150,7 +150,7 @@ class _NotificationInboxState extends State<_NotificationInbox> {
                   borderRadius: BorderRadius.circular(16),
                   onTap: orderId < 1 ? null : () async {
                     await widget.onRead(id);
-                    if (!mounted) return;
+                    if (!context.mounted) return;
                     setState(() => _read.add(id));
                     Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => OrderDetailPage(orderId: orderId, number: number),
