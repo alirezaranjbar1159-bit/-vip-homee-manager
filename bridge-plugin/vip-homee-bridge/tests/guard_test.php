@@ -152,7 +152,7 @@ namespace {
         return $r['methods'] === 'POST' && $r['guarded'];
     })) === 7);
     check('office-code route is a separately guarded product mutation', count(array_filter($productRoutes, static function ($r) {
-        return $r['path'] === '/products/(?P<id>\\\\d{1,12})/office-code'
+        return $r['path'] === '/products/(?P<id>\\d{1,12})/office-code'
             && $r['methods'] === 'POST' && $r['guarded'];
     })) === 1);
     check('variation price route is separately guarded', count(array_filter($productRoutes, static function ($r) {
