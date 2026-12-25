@@ -27,47 +27,75 @@ class DashboardPage extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref) async {
     try {
       await ref.read(ordersRepositoryProvider).dashboard(force: true);
-    } catch (_) {
-      // Shown by the provider below (it asks again and reports the error).
-    }
+    } catch (_) {}
     try {
       ref.invalidate(dashboardProvider);
       await ref.read(dashboardProvider.future);
-    } catch (_) {
-      // The error state is rendered by the page.
-    }
+    } catch (_) {}
+  }
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(authControllerProvider);
-    if (state is! Authenticated) return const SizedBox.shrink();
-    final user = state.session.user;
+    final auth = ref.watch(authControllerProvider);
+    if (auth is! Authenticated) return const SizedBox.shrink();
+    final user = auth.session.user;
     final summary = ref.watch(dashboardProvider);
 
     return Scaffold(
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: (user.isManager || user.can('orders.create_in_person'))
+          ? FloatingActionButton(
+              tooltip: 'ثبت فروش حضوری',
+              backgroundColor: AppColors.turquoise,
+              foregroundColor: AppColors.background,
+              elevation: 5,
+              onPressed: () => _open(context, const InPersonSalePage()),
+              child: const Icon(Icons.add_shopping_cart_rounded, size: 27),
+            )
+          : null,
+      bottomNavigationBar: _BottomNavigation(
+        canOrders: user.isManager || user.can('orders.view'),
+        canProducts: user.isManager || user.can('products.view'),
+        canCustomers: user.isManager || user.can('customers.view'),
+        onOrders: () => _open(context, const OrdersListPage()),
+        onProducts: () => _open(context, const ProductsPage()),
+        onCustomers: () => _open(context, const CustomersPage()),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.gold,
           onRefresh: () => _refresh(ref),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               _Header(user: user),
-              const SizedBox(height: 16),
-              ...summary.when(
-                loading: () => const [Padding(padding: EdgeInsets.symmetric(vertical: 80), child: LoadingView(message: 'در حال دریافت اطلاعات فروشگاه...'))],
-                error: (e, _) => [
-                  GoldCard(
-                    child: ErrorView(
-                      title: 'دریافت اطلاعات داشبورد ناموفق بود',
-                      message: e is ApiError ? e.userMessage : 'خطای نامشخص',
-                      onRetry: () => ref.invalidate(dashboardProvider),
-                    ),
+              const SizedBox(height: 22),
+              summary.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 90),
+                  child: LoadingView(message: 'در حال دریافت اطلاعات فروشگاه...'),
+                ),
+                error: (e, _) => GoldCard(
+                  child: ErrorView(
+                    title: 'دریافت اطلاعات داشبورد ناموفق بود',
+                    message: e is ApiError ? e.userMessage : 'خطای نامشخص',
+                    onRetry: () => ref.invalidate(dashboardProvider),
                   ),
-                ],
-                data: (data) => _content(context, user, data),
+                ),
+                data: (data) => _DashboardContent(
+                  user: user,
+                  data: data,
+                  onOpenOrders: () => _open(context, const OrdersListPage()),
+                  onOpenProducts: () => _open(context, const ProductsPage()),
+                  onOpenCustomers: () => _open(context, const CustomersPage()),
+                  onOpenStaff: () => _open(context, const StaffPage()),
+                  onOpenSale: () => _open(context, const InPersonSalePage()),
+                ),
               ),
             ],
           ),
@@ -75,98 +103,87 @@ class DashboardPage extends ConsumerWidget {
       ),
     );
   }
+}
 
-  List<Widget> _content(BuildContext context, AppUser user, DashboardSummary d) {
-    final tiles = <Widget>[
-      if (user.isManager || user.can('orders.create_in_person'))
-        _Tile(
-          icon: Icons.point_of_sale_outlined,
-          label: 'فروش حضوری',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const InPersonSalePage()),
-          ),
-        ),
-      if (d.newToday != null)
-        _Tile(
-          icon: Icons.shopping_cart_outlined,
-          value: toPersianDigits(d.newToday!),
-          label: 'سفارش‌های جدید امروز',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const OrdersListPage(todayOnly: true)),
-          ),
-        ),
-      if (d.sales != null)
-        _Tile(
-          icon: Icons.payments_outlined,
-          value: formatAmount(d.sales!.today.net),
-          label: 'فروش امروز (${currencyLabel(d.currency)})',
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('گزارش تفصیلی فروش در مرحله ۶ اضافه می‌شود.')),
-          ),
-        ),
-      // Product management is a first-class dashboard tile for managers.
-      if (user.isManager || user.can('products.view'))
-        _Tile(
-          icon: Icons.inventory_2_outlined,
-          label: 'مدیریت محصولات',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ProductsPage()),
-          ),
-        ),
-      if (user.isManager || user.can('customers.view'))
-        _Tile(
-          icon: Icons.people_alt_outlined,
-          label: 'مدیریت مشتریان',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const CustomersPage()),
-          ),
-        ),
-      if (user.can('users.manage'))
-        _Tile(
-          icon: Icons.manage_accounts_outlined,
-          label: 'مدیریت فروشندگان',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const StaffPage()),
-          ),
-        ),
-    ];
+class _DashboardContent extends StatelessWidget {
+  const _DashboardContent({
+    required this.user,
+    required this.data,
+    required this.onOpenOrders,
+    required this.onOpenProducts,
+    required this.onOpenCustomers,
+    required this.onOpenStaff,
+    required this.onOpenSale,
+  });
 
-    return [
-      if (tiles.isNotEmpty)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final tileWidth = (constraints.maxWidth - 20) / 3;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final tile in tiles)
-                  SizedBox(
-                    width: tileWidth,
-                    child: Align(alignment: Alignment.topCenter, child: tile),
-                  ),
-              ],
-            );
-          },
+  final AppUser user;
+  final DashboardSummary data;
+  final VoidCallback onOpenOrders;
+  final VoidCallback onOpenProducts;
+  final VoidCallback onOpenCustomers;
+  final VoidCallback onOpenStaff;
+  final VoidCallback onOpenSale;
+
+  @override
+  Widget build(BuildContext context) {
+    final canOrders = user.isManager || user.can('orders.view');
+    final canProducts = user.isManager || user.can('products.view');
+    final canCustomers = user.isManager || user.can('customers.view');
+    final canSale = user.isManager || user.can('orders.create_in_person');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeading(title: 'نمای کلی فروشگاه', subtitle: 'خلاصه عملکرد و دسترسی سریع'),
+        const SizedBox(height: 12),
+        _MetricsGrid(data: data, canOrders: canOrders),
+        if (canOrders && data.statuses != null) ...[
+          const SizedBox(height: 22),
+          _UrgentActions(statuses: data.statuses!, onOpenOrders: onOpenOrders),
+        ],
+        const SizedBox(height: 22),
+        _SectionHeading(title: 'دسترسی سریع', subtitle: 'ابزارهای پرکاربرد مدیریت فروشگاه'),
+        const SizedBox(height: 12),
+        _ShortcutGrid(
+          items: [
+            if (canSale)
+              _ShortcutData(Icons.point_of_sale_rounded, 'فروش حضوری', 'ثبت سفارش جدید', onOpenSale, accent: AppColors.turquoise),
+            if (canProducts)
+              _ShortcutData(Icons.add_box_outlined, 'افزودن محصول', 'ثبت یا ویرایش کالا', onOpenProducts),
+            if (canOrders)
+              _ShortcutData(Icons.receipt_long_outlined, 'مدیریت سفارش‌ها', 'پیگیری و تغییر وضعیت', onOpenOrders),
+            if (canProducts)
+              _ShortcutData(Icons.inventory_2_outlined, 'مدیریت محصولات', 'موجودی و مشخصات کالا', onOpenProducts),
+            if (canCustomers)
+              _ShortcutData(Icons.groups_2_outlined, 'مدیریت مشتریان', 'مشاهده مشتریان', onOpenCustomers),
+            if (user.can('users.manage'))
+              _ShortcutData(Icons.manage_accounts_outlined, 'مدیریت فروشندگان', 'کاربران و دسترسی‌ها', onOpenStaff),
+          ],
         ),
-      if (d.statuses != null && d.statuses!.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        _StatusCard(statuses: d.statuses!),
+        if (data.statuses != null && data.statuses!.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          _StatusCard(statuses: data.statuses!),
+        ],
+        if (data.sales != null) ...[
+          const SizedBox(height: 22),
+          _SalesCard(sales: data.sales!, currency: data.currency),
+        ],
+        if (data.hasOrders) ...[
+          const SizedBox(height: 22),
+          _RecentOrders(orders: data.recentOrders),
+        ],
+        if (!canOrders && !canProducts && !canCustomers && !canSale)
+          const GoldCard(child: EmptyHint('دسترسی‌های حساب شما اجازه‌ی نمایش بخش‌های مدیریتی را نمی‌دهد.')),
+        const SizedBox(height: 18),
+        Center(
+          child: Text(
+            _updatedAt(data.generatedAt),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+          ),
+        ),
       ],
-      if (d.sales != null) ...[
-        const SizedBox(height: 16),
-        _SalesCard(sales: d.sales!, currency: d.currency),
-      ],
-      if (d.hasOrders) ...[
-        const SizedBox(height: 16),
-        _RecentOrders(orders: d.recentOrders),
-      ],
-      if (tiles.isEmpty && !d.hasOrders)
-        const GoldCard(child: EmptyHint('دسترسی‌های حساب شما اجازه‌ی نمایش آمار فروشگاه را نمی‌دهد.')),
-      const SizedBox(height: 16),
-      Center(child: Text(_updatedAt(d.generatedAt), style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
-      const SizedBox(height: 8),
-    ];
+    );
   }
 
   String _updatedAt(int epochSeconds) {
@@ -174,7 +191,7 @@ class DashboardPage extends ConsumerWidget {
     final t = DateTime.fromMillisecondsSinceEpoch(epochSeconds * 1000);
     final hh = t.hour.toString().padLeft(2, '0');
     final mm = t.minute.toString().padLeft(2, '0');
-    return 'آخرین به‌روزرسانی: ${toPersianDigits('$hh:$mm')}  (برای تازه‌سازی صفحه را به پایین بکشید)';
+    return 'آخرین به‌روزرسانی: ${toPersianDigits('$hh:$mm')}  •  برای تازه‌سازی صفحه را پایین بکشید';
   }
 }
 
@@ -185,25 +202,41 @@ class _Header extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final initial = user.displayName.isEmpty ? '?' : String.fromCharCode(user.displayName.runes.first);
-    return Row(children: [
-      CircleAvatar(radius: 26, backgroundColor: AppColors.surfaceHigh, child: Text(initial, style: const TextStyle(color: AppColors.gold, fontSize: 22, fontWeight: FontWeight.w700))),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(user.displayName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          Text(user.roleLabel, style: const TextStyle(color: AppColors.textMuted)),
-        ]),
-      ),
-      PopupMenuButton<String>(
-        icon: const Icon(Icons.more_vert, color: AppColors.gold),
-        color: AppColors.surfaceHigh,
-        onSelected: (v) => _onMenu(context, ref, v),
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'logout', child: Text('خروج')),
-          PopupMenuItem(value: 'logout_all', child: Text('خروج از همه‌ی دستگاه‌ها')),
-        ],
-      ),
-    ]);
+    return Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(colors: [AppColors.goldLight, AppColors.goldDark]),
+            boxShadow: [BoxShadow(color: AppColors.gold.withAlpha(35), blurRadius: 16)],
+          ),
+          child: Center(child: Text(initial, style: const TextStyle(color: AppColors.background, fontSize: 21, fontWeight: FontWeight.w900))),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('VIP HOMEE', style: TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text('سلام، ${user.displayName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(user.roleLabel, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+            ],
+          ),
+        ),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_horiz_rounded, color: AppColors.gold, size: 27),
+          color: AppColors.surfaceHigh,
+          onSelected: (v) => _onMenu(context, ref, v),
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'logout', child: Text('خروج از حساب')),
+            PopupMenuItem(value: 'logout_all', child: Text('خروج از همه‌ی دستگاه‌ها')),
+          ],
+        ),
+      ],
+    );
   }
 
   Future<void> _onMenu(BuildContext context, WidgetRef ref, String action) async {
@@ -221,33 +254,308 @@ class _Header extends ConsumerWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, this.value, required this.label, required this.onTap});
-  final IconData icon;
-  final String? value;
-  final String label;
-  final VoidCallback onTap;
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({
+    required this.canOrders,
+    required this.canProducts,
+    required this.canCustomers,
+    required this.onOrders,
+    required this.onProducts,
+    required this.onCustomers,
+  });
+
+  final bool canOrders;
+  final bool canProducts;
+  final bool canCustomers;
+  final VoidCallback onOrders;
+  final VoidCallback onProducts;
+  final VoidCallback onCustomers;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: GoldCard(
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-          child: Column(children: [
-            SizedBox(width: 52, height: 52, child: Center(child: Icon(icon, color: AppColors.gold, size: 30))),
-            const SizedBox(height: 10),
-            if (value != null) ...[
-              FittedBox(fit: BoxFit.scaleDown, child: Text(value!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-              const SizedBox(height: 4),
-            ],
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-          ]),
+    return BottomAppBar(
+      color: AppColors.surface,
+      elevation: 12,
+      notchMargin: 8,
+      shape: const CircularNotchedRectangle(),
+      child: SizedBox(
+        height: 62,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _NavItem(icon: Icons.dashboard_rounded, label: 'خانه', selected: true, onTap: () {}),
+            if (canOrders) _NavItem(icon: Icons.receipt_long_outlined, label: 'سفارش‌ها', onTap: onOrders),
+            const SizedBox(width: 48),
+            if (canProducts) _NavItem(icon: Icons.inventory_2_outlined, label: 'محصولات', onTap: onProducts),
+            if (canCustomers) _NavItem(icon: Icons.people_outline_rounded, label: 'مشتریان', onTap: onCustomers),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({required this.icon, required this.label, required this.onTap, this.selected = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.gold : AppColors.textMuted;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        width: 66,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: color, size: 21),
+            const SizedBox(height: 3),
+            Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({required this.title, required this.subtitle});
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(width: 3, height: 30, decoration: BoxDecoration(color: AppColors.gold, borderRadius: BorderRadius.circular(4))),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.goldLight)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MetricsGrid extends StatelessWidget {
+  const _MetricsGrid({required this.data, required this.canOrders});
+  final DashboardSummary data;
+  final bool canOrders;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <_MetricData>[
+      if (canOrders && data.newToday != null)
+        _MetricData(Icons.shopping_bag_outlined, 'سفارش جدید امروز', toPersianDigits(data.newToday!), AppColors.turquoise),
+      if (data.sales != null)
+        _MetricData(Icons.account_balance_wallet_outlined, 'فروش خالص امروز', formatAmount(data.sales!.today.net), AppColors.gold),
+      if (data.customersRegistered != null)
+        _MetricData(Icons.person_add_alt_1_outlined, 'مشتریان ثبت‌نام‌شده', toPersianDigits(data.customersRegistered!), AppColors.success),
+      if (data.statuses != null)
+        _MetricData(Icons.pending_actions_rounded, 'در انتظار رسیدگی', toPersianDigits(data.countFor('pending') + data.countFor('on-hold')), AppColors.warning),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 10) / 2;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: width,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: item.color.withAlpha(55)),
+                    boxShadow: [BoxShadow(color: Colors.black.withAlpha(18), blurRadius: 12, offset: const Offset(0, 5))],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 39,
+                        height: 39,
+                        decoration: BoxDecoration(color: item.color.withAlpha(24), borderRadius: BorderRadius.circular(13)),
+                        child: Icon(item.icon, color: item.color, size: 21),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 3),
+                            Text(item.label, maxLines: 2, style: const TextStyle(fontSize: 10, color: AppColors.textMuted, height: 1.3)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MetricData {
+  const _MetricData(this.icon, this.label, this.value, this.color);
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+}
+
+class _UrgentActions extends StatelessWidget {
+  const _UrgentActions({required this.statuses, required this.onOpenOrders});
+  final List<StatusCount> statuses;
+  final VoidCallback onOpenOrders;
+
+  @override
+  Widget build(BuildContext context) {
+    final urgent = statuses.where((s) => s.slug == 'pending' || s.slug == 'on-hold').toList();
+    final total = urgent.fold<int>(0, (sum, s) => sum + s.count);
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF2A2114), Color(0xFF171B1B)]),
+        border: Border.all(color: AppColors.warning.withAlpha(95)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: AppColors.warning.withAlpha(25), borderRadius: BorderRadius.circular(11)),
+                child: const Icon(Icons.notifications_active_outlined, color: AppColors.warning, size: 19),
+              ),
+              const SizedBox(width: 9),
+              const Expanded(child: Text('نیازمند اقدام فوری', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: AppColors.warning.withAlpha(28), borderRadius: BorderRadius.circular(20)),
+                child: Text(toPersianDigits(total), style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (total == 0)
+            const Text('سفارش در انتظار پرداخت یا بررسی ندارید.', style: TextStyle(color: AppColors.textMuted, fontSize: 12))
+          else ...[
+            Text('$total سفارش برای بررسی وجود دارد.', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in urgent.where((s) => s.count > 0))
+                  ActionChip(
+                    avatar: Icon(Icons.circle, size: 8, color: orderStatusColor(s.slug)),
+                    label: Text('${orderStatusLabel(s.slug, s.label)}: ${toPersianDigits(s.count)}'),
+                    onPressed: onOpenOrders,
+                    backgroundColor: AppColors.surfaceHigh,
+                    side: BorderSide(color: orderStatusColor(s.slug).withAlpha(80)),
+                    labelStyle: const TextStyle(fontSize: 11, color: AppColors.text),
+                  ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onOpenOrders,
+                icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                label: const Text('بررسی سفارش‌ها'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutData {
+  const _ShortcutData(this.icon, this.title, this.subtitle, this.onTap, {this.accent = AppColors.gold});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Color accent;
+}
+
+class _ShortcutGrid extends StatelessWidget {
+  const _ShortcutGrid({required this.items});
+  final List<_ShortcutData> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 10) / 2;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: width,
+                child: Material(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    onTap: item.onTap,
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 105),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.goldBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(color: item.accent.withAlpha(24), borderRadius: BorderRadius.circular(12)),
+                            child: Icon(item.icon, color: item.accent, size: 21),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                          const SizedBox(height: 3),
+                          Text(item.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 10)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -269,7 +577,7 @@ class _StatusCard extends StatelessWidget {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrdersListPage(initialStatus: s.slug))),
               backgroundColor: AppColors.surfaceHigh,
               side: BorderSide(color: orderStatusColor(s.slug).withAlpha(110)),
-              labelStyle: TextStyle(color: orderStatusColor(s.slug), fontWeight: FontWeight.w700, fontSize: 13),
+              labelStyle: TextStyle(color: orderStatusColor(s.slug), fontWeight: FontWeight.w700, fontSize: 12),
             ),
         ]),
       ]),
@@ -286,7 +594,9 @@ class _SalesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GoldCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('فروش (پس از کسر بازگشت وجه)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+        const Text('گزارش فروش', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+        const SizedBox(height: 3),
+        const Text('مبالغ خالص پس از کسر بازگشت وجه', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
         const SizedBox(height: 12),
         _line('امروز', sales.today),
         _line('۷ روز اخیر', sales.last7Days),
@@ -295,7 +605,7 @@ class _SalesCard extends StatelessWidget {
         _SalesBars(daily: sales.daily),
         if (sales.truncated) ...[
           const SizedBox(height: 8),
-          const Text('تعداد سفارش‌ها از سقف محاسبه بیشتر بود؛ مبالغ بالا حداقل مقدار واقعی‌اند.', style: TextStyle(color: AppColors.warning, fontSize: 12, height: 1.6)),
+          const Text('تعداد سفارش‌ها از سقف محاسبه بیشتر بود؛ مبالغ بالا حداقل مقدار واقعی‌اند.', style: TextStyle(color: AppColors.warning, fontSize: 12)),
         ],
       ]),
     );
@@ -303,19 +613,16 @@ class _SalesCard extends StatelessWidget {
 
   Widget _line(String label, SalesWindow w) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(children: [
-        Expanded(child: Text(label, style: const TextStyle(color: AppColors.textMuted))),
-        Text(formatMoney(w.net, currency), style: const TextStyle(fontWeight: FontWeight.w700)),
+        Expanded(child: Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 12))),
+        Text(formatMoney(w.net, currency), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
         const SizedBox(width: 8),
-        Text('(${toPersianDigits(w.orders)} سفارش)', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        Text('(${toPersianDigits(w.orders)} سفارش)', style: const TextStyle(color: AppColors.textMuted, fontSize: 10)),
       ]),
     );
   }
 }
-
-/// Daily net sales of the last 7 days, drawn with plain boxes (no chart package). The bar height is a
-/// visual ratio only; every figure shown as text comes from the server's decimal strings.
 
 double _finiteAmount(String value) {
   final parsed = double.tryParse(value);
@@ -329,13 +636,9 @@ class _SalesBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (daily.isEmpty) return const SizedBox.shrink();
-    final values = [
-      for (final d in daily)
-        _finiteAmount(d.net),
-    ];
+    final values = [for (final d in daily) _finiteAmount(d.net)];
     final maxValue = values.fold<double>(0, (m, v) => v > m ? v : m);
-    const maxHeight = 90.0;
-
+    const maxHeight = 82.0;
     return Column(children: [
       SizedBox(
         height: maxHeight + 4,
@@ -361,11 +664,11 @@ class _SalesBars extends StatelessWidget {
       const SizedBox(height: 6),
       Row(children: [
         for (final d in daily)
-          Expanded(child: Text(formatJalaliMonthDay(d.date), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 10))),
+          Expanded(child: Text(formatJalaliMonthDay(d.date), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, fontSize: 9))),
       ]),
       if (maxValue <= 0) ...const [
         SizedBox(height: 8),
-        Text('در ۷ روز اخیر فروشی ثبت نشده است.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        Text('در ۷ روز اخیر فروشی ثبت نشده است.', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
       ],
     ]);
   }
@@ -382,15 +685,15 @@ class _RecentOrders extends StatelessWidget {
         const Expanded(child: Text('آخرین سفارش‌ها', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight))),
         TextButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OrdersListPage())),
-          child: const Text('همه‌ی سفارش‌ها'),
+          child: const Text('مشاهده همه'),
         ),
       ]),
       const SizedBox(height: 8),
       if (orders.isEmpty)
         const GoldCard(child: EmptyHint('هنوز سفارشی ثبت نشده است.'))
       else
-        for (final o in orders) ...[
-          OrderTile(order: o),
+        for (final order in orders) ...[
+          OrderTile(order: order),
           const SizedBox(height: 10),
         ],
     ]);
