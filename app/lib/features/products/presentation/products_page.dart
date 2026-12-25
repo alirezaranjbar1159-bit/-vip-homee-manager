@@ -68,7 +68,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
     if (widget.openCreateImmediately) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        final created = await showDialog<bool>(context: context, builder: (_) => const _CreateProductDialog());
+        final created = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => const _CreateProductPage()));
         if (!mounted) return;
         if (created == true) await _load();
         if (mounted) Navigator.of(context).pop();
@@ -490,13 +490,13 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
 }
 
 
-class _CreateProductDialog extends StatefulWidget {
-  const _CreateProductDialog();
+class _CreateProductPage extends StatefulWidget {
+  const _CreateProductPage();
   @override
-  State<_CreateProductDialog> createState() => _CreateProductDialogState();
+  State<_CreateProductPage> createState() => _CreateProductPageState();
 }
 
-class _CreateProductDialogState extends State<_CreateProductDialog> {
+class _CreateProductPageState extends State<_CreateProductPage> {
   final _name = TextEditingController();
   final _description = TextEditingController();
   final _seoTitle = TextEditingController();
@@ -697,66 +697,118 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
     }
   }
 
+  Widget _fieldTitle(String title, {String? subtitle}) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+      if (subtitle != null) ...[const SizedBox(height: 4), Text(subtitle, style: const TextStyle(fontSize: 11, color: AppColors.textMuted))],
+    ]),
+  );
+  Widget _spaced(Widget child) => Padding(padding: const EdgeInsets.only(bottom: 14), child: child);
+  Widget _seoRow(String label, String detail, bool good, {bool warning = false}) {
+    final color = good ? Colors.green : warning ? Colors.orange : Colors.redAccent;
+    final icon = good ? Icons.check_circle_outline : warning ? Icons.info_outline : Icons.error_outline;
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, size: 18, color: color), const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+        Text(detail, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+      ])),
+    ]));
+  }
+  Widget _seoAnalysis() {
+    final keyphrase = _seoFocus.text.trim().toLowerCase();
+    final title = _seoTitle.text.trim().isEmpty ? _name.text.trim() : _seoTitle.text.trim();
+    final meta = _seoDescription.text.trim();
+    final description = _description.text.trim();
+    final slug = _slug.text.trim().toLowerCase();
+    final titleHasKey = keyphrase.isNotEmpty && title.toLowerCase().contains(keyphrase);
+    final metaHasKey = keyphrase.isNotEmpty && meta.toLowerCase().contains(keyphrase);
+    final contentHasKey = keyphrase.isNotEmpty && description.toLowerCase().contains(keyphrase);
+    final slugKey = keyphrase.replaceAll(RegExp(r'\s+'), '-');
+    final slugHasKey = keyphrase.isNotEmpty && slug.contains(slugKey);
+    final words = description.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final titleLengthGood = title.length >= 30 && title.length <= 60;
+    final metaLengthGood = meta.length >= 120 && meta.length <= 160;
+    final checks = <Widget>[
+      _seoRow('عبارت کلیدی کانونی', keyphrase.isNotEmpty ? 'عبارت کلیدی ثبت شده است.' : 'عبارت کلیدی را وارد کن تا بررسی شروع شود.', keyphrase.isNotEmpty, warning: keyphrase.isEmpty),
+      _seoRow('عبارت کلیدی در عنوان', titleHasKey ? 'عنوان شامل عبارت کلیدی است.' : 'عبارت کلیدی را در عنوان سئو قرار بده.', titleHasKey, warning: keyphrase.isEmpty),
+      _seoRow('طول عنوان سئو', titleLengthGood ? 'طول عنوان مناسب است (' + title.length.toString() + ' نویسه).' : 'عنوان ' + title.length.toString() + ' نویسه است؛ حدود ۳۰ تا ۶۰ نویسه پیشنهاد می‌شود.', titleLengthGood),
+      _seoRow('طول توضیحات متا', metaLengthGood ? 'طول توضیحات مناسب است.' : 'توضیحات ' + meta.length.toString() + ' نویسه است؛ حدود ۱۲۰ تا ۱۶۰ نویسه پیشنهاد می‌شود.', metaLengthGood),
+      _seoRow('عبارت کلیدی در توضیحات متا', metaHasKey ? 'عبارت کلیدی در توضیحات متا وجود دارد.' : 'عبارت کلیدی را طبیعی در توضیحات متا بیاور.', metaHasKey, warning: keyphrase.isEmpty),
+      _seoRow('عبارت کلیدی در متن محصول', contentHasKey ? 'عبارت کلیدی در توضیحات دیده می‌شود.' : 'عبارت کلیدی را در توضیحات محصول استفاده کن.', contentHasKey, warning: keyphrase.isEmpty),
+      _seoRow('کامل بودن توضیحات', words >= 300 ? 'متن حدود $words واژه دارد.' : 'متن حدود $words واژه دارد؛ توضیحات مفیدتر و کامل‌تر بنویس (۳۰۰ واژه معیار راهنماست).', words >= 300),
+      _seoRow('عبارت کلیدی در نامک', slugHasKey ? 'نامک شامل عبارت کلیدی است.' : 'نامک کوتاه و مرتبط باشد و عبارت کلیدی را دربر بگیرد.', slugHasKey, warning: keyphrase.isEmpty),
+      _seoRow('تصویر محصول', _imageId != null ? 'تصویر محصول بارگذاری شده است.' : 'برای محصول تصویر شاخص انتخاب کن.', _imageId != null),
+    ];
+    final goodCount = [keyphrase.isNotEmpty, titleHasKey, titleLengthGood, metaLengthGood, metaHasKey, contentHasKey, words >= 300, slugHasKey, _imageId != null].where((v) => v).length;
+    return GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Icon(Icons.analytics_outlined, color: AppColors.gold), const SizedBox(width: 8), const Expanded(child: Text('تحلیل سئو (راهنمای سازگار با Yoast)', style: TextStyle(fontWeight: FontWeight.w700))), Text('$goodCount/9', style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.bold))]),
+      const SizedBox(height: 8),
+      const Text('این بررسی داخل اپ انجام می‌شود و امتیاز رسمی افزونه Yoast نیست.', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+      const SizedBox(height: 8), ...checks,
+    ]));
+  }
   @override
   Widget build(BuildContext context) {
     final options = _parsedOptions;
     _syncVariationFields(options);
-    return AlertDialog(
-      title: const Text('افزودن کالا'),
-      content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<String>(
-          initialValue: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
-          items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))],
-          onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
-        ),
-        TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام کالا')),
-        TextField(controller: _description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'توضیحات کالا')),
-        if (_loadingCategories) const LinearProgressIndicator(),
-        DropdownButtonFormField<int?>(
-          initialValue: _categoryId,
-          decoration: const InputDecoration(labelText: 'دسته‌بندی محصول'),
-          items: [const DropdownMenuItem<int?>(value: null, child: Text('بدون دسته‌بندی')), ..._categories.map((category) => DropdownMenuItem<int?>(value: (category['id'] as num).toInt(), child: Text((category['name'] ?? '').toString())))],
-          onChanged: _busy ? null : (value) => setState(() => _categoryId = value),
-        ),
-        const SizedBox(height: 10),
-        Row(children: [
-          if (_imageUrl.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(_imageUrl, width: 68, height: 68, fit: BoxFit.cover)),
-          const SizedBox(width: 10),
-          OutlinedButton.icon(onPressed: _busy ? null : _pickImage, icon: const Icon(Icons.photo_library_outlined), label: Text(_imageId == null ? 'افزودن عکس از گالری' : 'تغییر عکس')),
-        ]),
-        TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر')),
-        TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
-        if (_type == 'variable') ...[
-          TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)')),
-          TextField(controller: _options, onChanged: (_) => setState(() {}), maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
-          for (final option in options) ...[
-            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 14, bottom: 4), child: Text('مدل / سایز: $option', style: const TextStyle(fontWeight: FontWeight.bold)))),
-            TextField(controller: _variationFields[option]!.price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
-            TextField(controller: _variationFields[option]!.sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
-            TextField(controller: _variationFields[option]!.stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی این مدل')),
+    return Scaffold(
+      appBar: AppBar(title: const Text('افزودن محصول'), leading: IconButton(tooltip: 'بازگشت', onPressed: _busy ? null : () => Navigator.pop(context, false), icon: const Icon(Icons.arrow_back))),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+        GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _fieldTitle('۱. اطلاعات اصلی', subtitle: 'نام، توضیحات و دسته‌بندی محصول'),
+          _spaced(DropdownButtonFormField<String>(initialValue: _type, decoration: const InputDecoration(labelText: 'نوع محصول'), items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))], onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'))),
+          _spaced(TextField(controller: _name, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'نام محصول'))),
+          _spaced(TextField(controller: _description, onChanged: (_) => setState(() {}), minLines: 4, maxLines: 7, decoration: const InputDecoration(labelText: 'توضیحات کامل محصول', alignLabelWithHint: true))),
+          if (_loadingCategories) const LinearProgressIndicator(),
+          DropdownButtonFormField<int?>(initialValue: _categoryId, decoration: const InputDecoration(labelText: 'دسته‌بندی محصول'), items: [const DropdownMenuItem<int?>(value: null, child: Text('بدون دسته‌بندی')), ..._categories.map((category) => DropdownMenuItem<int?>(value: (category['id'] as num).toInt(), child: Text((category['name'] ?? '').toString())))], onChanged: _busy ? null : (value) => setState(() => _categoryId = value)),
+        ])),
+        const SizedBox(height: 14),
+        GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _fieldTitle('۲. تصویر محصول', subtitle: 'تصویر شاخص را از گالری انتخاب کن'),
+          Row(children: [if (_imageUrl.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(_imageUrl, width: 76, height: 76, fit: BoxFit.cover)), if (_imageUrl.isNotEmpty) const SizedBox(width: 12), Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickImage, icon: const Icon(Icons.photo_library_outlined), label: Text(_imageId == null ? 'انتخاب تصویر' : 'تغییر تصویر')))]),
+        ])),
+        const SizedBox(height: 14),
+        GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _fieldTitle('۳. شناسه‌های محصول', subtitle: 'برای جست‌وجوی سریع در دفتر و برنامه'),
+          _spaced(TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر'))),
+          TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
+        ])),
+        const SizedBox(height: 14),
+        GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _fieldTitle('۴. قیمت و موجودی'),
+          if (_type == 'variable') ...[
+            _spaced(TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)'))),
+            _spaced(TextField(controller: _options, onChanged: (_) => setState(() {}), maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰'))),
+            for (final option in options) ...[
+              const Divider(color: AppColors.border),
+              Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('مدل / سایز: $option', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.goldLight))),
+              _spaced(TextField(controller: _variationFields[option]!.price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی'))),
+              _spaced(TextField(controller: _variationFields[option]!.sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)'))),
+              TextField(controller: _variationFields[option]!.stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی این مدل')),
+            ],
+          ] else ...[
+            _spaced(TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی'))),
+            _spaced(TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)'))),
+            TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
           ],
-        ] else ...[
-          TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
-          TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
-          TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
-        ],
-        const SizedBox(height: 8),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: const Text('تنظیمات Yoast SEO'),
-          subtitle: const Text('اختیاری؛ برای بهینه‌سازی نمایش در گوگل'),
-          children: [
-            TextField(controller: _seoTitle, decoration: const InputDecoration(labelText: 'عنوان سئو')),
-            TextField(controller: _seoDescription, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیحات متا')),
-            TextField(controller: _seoFocus, decoration: const InputDecoration(labelText: 'عبارت کلیدی کانونی')),
-            TextField(controller: _slug, decoration: const InputDecoration(labelText: 'نامک / آدرس محصول')),
-          ],
-        ),
+        ])),
+        const SizedBox(height: 14),
+        GoldCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _fieldTitle('۵. تنظیمات سئو', subtitle: 'عنوان گوگل، توضیحات متا، عبارت کلیدی و نامک'),
+          _spaced(TextField(controller: _seoTitle, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'عنوان سئو'))),
+          _spaced(TextField(controller: _seoDescription, onChanged: (_) => setState(() {}), minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'توضیحات متا', alignLabelWithHint: true))),
+          _spaced(TextField(controller: _seoFocus, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'عبارت کلیدی کانونی'))),
+          TextField(controller: _slug, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'نامک / آدرس محصول')),
+        ])),
+        const SizedBox(height: 14), _seoAnalysis(), const SizedBox(height: 20),
+      ]),
+      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
+        Expanded(child: OutlinedButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف'))),
+        const SizedBox(width: 12),
+        Expanded(flex: 2, child: FilledButton.icon(onPressed: _busy ? null : _save, icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined), label: Text(_busy ? 'در حال ثبت...' : 'ثبت محصول'))),
       ]))),
-      actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف')),
-        FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'در حال ثبت...' : 'ثبت کالا')),
-      ],
     );
   }
 }
