@@ -47,8 +47,8 @@ final class Plugin
     {
         global $wpdb;
         $id = absint($order_id);
-        $order = $order instanceof \\WC_Order ? $order : wc_get_order($id);
-        if ($id < 1 || !$order instanceof \\WC_Order || $order->get_type() !== 'shop_order') {
+        $order = $order instanceof \WC_Order ? $order : wc_get_order($id);
+        if ($id < 1 || !$order instanceof \WC_Order || $order->get_type() !== 'shop_order') {
             return;
         }
         $cancelled = $type === 'cancelled';

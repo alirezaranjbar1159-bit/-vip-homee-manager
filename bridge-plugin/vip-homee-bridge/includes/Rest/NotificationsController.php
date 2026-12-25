@@ -1,13 +1,13 @@
 <?php
-namespace VipHomee\\Bridge\\Rest;
+namespace VipHomee\Bridge\Rest;
 
 defined('ABSPATH') || exit;
 
 /** Read-only in-app event feed. Events contain order references only, never customer contact data. */
 final class NotificationsController
 {
-    /** @return \\WP_REST_Response|\\WP_Error */
-    public static function index(\\WP_REST_Request $request)
+    /** @return \WP_REST_Response|\WP_Error */
+    public static function index(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () {
             global $wpdb;

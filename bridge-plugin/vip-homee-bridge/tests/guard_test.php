@@ -136,7 +136,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('39 routes registered (7 auth/core + 1 dashboard + 1 notification + 6 order + 4 customer + 13 product + 2 sales + 5 staff routes)', count($reg) === 40);
+    check('40 routes registered (7 auth/core + 1 dashboard + 1 notification + 6 order + 4 customer + 13 product + 2 sales + 5 staff routes)', count($reg) === 40);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));

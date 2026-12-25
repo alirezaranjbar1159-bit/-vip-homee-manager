@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       VIP HOMEE Bridge
  * Description:       Independent, secure API for the VIP HOMEE Manager Android app. Does not modify or depend on the VIP HOMEE Manager plugin or on any Bale bot plugin.
- * Version:           0.2.8
+ * Version:           0.2.9
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            VIP HOMEE
@@ -14,8 +14,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('VIPB_VERSION', '0.2.8');
-define('VIPB_DB_VERSION', '1');
+define('VIPB_VERSION', '0.2.9');
+define('VIPB_DB_VERSION', '2');
 define('VIPB_API_VERSION', 1);
 define('VIPB_REST_NAMESPACE', 'vipmanager/v1');
 define('VIPB_PLUGIN_FILE', __FILE__);
