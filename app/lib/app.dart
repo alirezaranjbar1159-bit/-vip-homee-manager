@@ -18,6 +18,30 @@ class VipHomeeApp extends StatelessWidget {
       title: 'VIP HOMEE Manager',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/file_000000004fcc91f58333c41560724f46.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xB305090B),
+                  Color(0xC905090B),
+                  Color(0xE6080A0B),
+                ],
+              ),
+            ),
+          ),
+          child ?? const SizedBox.shrink(),
+        ],
+      ),
       locale: const Locale('fa', 'IR'),
       supportedLocales: const [Locale('fa', 'IR')],
       // material_ui ships its own delegates; `.delegates` already contains the Material,

@@ -92,6 +92,7 @@ class DashboardPage extends ConsumerWidget {
                   data: data,
                   onOpenOrders: () => _open(context, const OrdersListPage()),
                   onOpenProducts: () => _open(context, const ProductsPage()),
+                  onOpenCreateProduct: () => _open(context, const ProductsPage(openCreateImmediately: true)),
                   onOpenCustomers: () => _open(context, const CustomersPage()),
                   onOpenStaff: () => _open(context, const StaffPage()),
                   onOpenSale: () => _open(context, const InPersonSalePage()),
@@ -111,6 +112,7 @@ class _DashboardContent extends StatelessWidget {
     required this.data,
     required this.onOpenOrders,
     required this.onOpenProducts,
+    required this.onOpenCreateProduct,
     required this.onOpenCustomers,
     required this.onOpenStaff,
     required this.onOpenSale,
@@ -120,6 +122,7 @@ class _DashboardContent extends StatelessWidget {
   final DashboardSummary data;
   final VoidCallback onOpenOrders;
   final VoidCallback onOpenProducts;
+  final VoidCallback onOpenCreateProduct;
   final VoidCallback onOpenCustomers;
   final VoidCallback onOpenStaff;
   final VoidCallback onOpenSale;
@@ -149,7 +152,7 @@ class _DashboardContent extends StatelessWidget {
             if (canSale)
               _ShortcutData(Icons.point_of_sale_rounded, 'فروش حضوری', 'ثبت سفارش جدید', onOpenSale, accent: AppColors.turquoise),
             if (canProducts)
-              _ShortcutData(Icons.add_box_outlined, 'افزودن محصول', 'ثبت یا ویرایش کالا', onOpenProducts),
+              _ShortcutData(Icons.add_box_outlined, 'افزودن محصول', 'ثبت کالای جدید', onOpenCreateProduct),
             if (canOrders)
               _ShortcutData(Icons.receipt_long_outlined, 'مدیریت سفارش‌ها', 'پیگیری و تغییر وضعیت', onOpenOrders),
             if (canProducts)
