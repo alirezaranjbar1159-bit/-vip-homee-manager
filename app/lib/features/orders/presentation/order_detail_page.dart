@@ -1,3 +1,7 @@
+// The PDF widget constructors include non-const nested values (e.g. BorderRadius.circular).
+// Keep const lint suggestions from rejecting those valid PDF widgets.
+// ignore_for_file: prefer_const_constructors
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
@@ -437,13 +441,13 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
           children: [
             pw.Container(
               padding: const pw.EdgeInsets.all(16),
-              decoration: const pw.BoxDecoration(
+              decoration: pw.BoxDecoration(
                 color: PdfColor.fromInt(0xFF171B1B),
                 borderRadius: pw.BorderRadius.circular(10),
               ),
               child: pw.Column(children: [
                 pw.Text('VIP HOMEE', style: const pw.TextStyle(color: PdfColors.amber300, fontSize: 18, fontWeight: pw.FontWeight.bold)),
-                const pw.SizedBox(height: 5),
+                pw.SizedBox(height: 5),
                 pw.Text('فاکتور فروش', style: const pw.TextStyle(color: PdfColors.white, fontSize: 15)),
                 pw.SizedBox(height: 5),
                 pw.Text('شماره سفارش: ${toPersianDigits(s.number)}', style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
@@ -466,7 +470,7 @@ Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
                 ),
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
                   pw.Text(order.items[i].name, style: const pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                  const pw.SizedBox(height: 3),
+                  pw.SizedBox(height: 3),
                   detailRow('تعداد: ${toPersianDigits(order.items[i].quantity)}',
                     formatMoney(order.items[i].total, currency)),
                 ]),
