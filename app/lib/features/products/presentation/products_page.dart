@@ -13,12 +13,12 @@ import '../../auth/presentation/auth_controller.dart';
 class _Product {
   const _Product({required this.id, required this.name, required this.sku, required this.status, required this.type,
     required this.price, required this.regularPrice, required this.salePrice, required this.stock,
-    required this.stockStatus, required this.manageStock, required this.currency, this.imageUrl = '', this.variations = const []});
+    required this.stockStatus, required this.manageStock, required this.currency, this.imageUrl = '', this.officeCode = '', this.variations = const []});
   final int id;
   final String name, sku, status, type, price, regularPrice, salePrice, stockStatus, currency;
   final int? stock;
   final bool manageStock;
-  final String imageUrl;
+  final String imageUrl, officeCode;
   final List<_Variation> variations;
 
   factory _Product.fromJson(Map<String, dynamic> j) => _Product(
@@ -28,7 +28,7 @@ class _Product {
     regularPrice: (j['regular_price'] ?? '').toString(), salePrice: (j['sale_price'] ?? '').toString(),
     stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString(),
     manageStock: j['manage_stock'] == true, currency: (j['currency'] ?? '').toString(),
-    imageUrl: (j['image_url'] ?? '').toString(),
+    imageUrl: (j['image_url'] ?? '').toString(), officeCode: (j['office_code'] ?? '').toString(),
     variations: (j['variations'] is List ? (j['variations'] as List).whereType<Map>().map((v) => _Variation.fromJson(Map<String, dynamic>.from(v))).toList() : const []),
   );
 }
@@ -169,7 +169,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
-              hintText: 'جست‌وجوی نام یا محصول...',
+              hintText: 'جست‌وجوی نام، کد دفتر یا شناسه کالا...',
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.arrow_forward)),
             ),
@@ -225,6 +225,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                                   style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                               ])),
                             ]),
+                            if (p.officeCode.isNotEmpty) Text('کد دفتر: ${toPersianDigits(p.officeCode)}', style: const TextStyle(color: AppColors.gold, fontSize: 12)),
                             if (p.sku.isNotEmpty) Text('شناسه کالا: ${toPersianDigits(p.sku)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
                             Text('قیمت: ${p.price.isEmpty ? '—' : formatMoney(p.price, p.currency)}', style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -308,6 +309,10 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
               Text(p.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.goldLight)),
               const SizedBox(height: 12),
               _detailRow('شناسه محصول', toPersianDigits(p.id)),
+              _detailRow('کد دفتر', p.officeCode.isEmpty ? 'ثبت نشده' : toPersianDigits(p.officeCode)),
+              if (canEdit) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(
+                onPressed: () => _editOfficeCode(p), icon: const Icon(Icons.qr_code_2), label: const Text('ثبت / تغییر کد دفتر'),
+              )),
               if (p.sku.isNotEmpty) _detailRow('کد محصول', toPersianDigits(p.sku)),
               _detailRow('نوع', p.type == 'variable' ? 'متغیر' : p.type == 'simple' ? 'ساده' : p.type),
               _detailRow('وضعیت', p.status == 'publish' ? 'منتشرشده' : p.status == 'draft' ? 'پیش‌نویس' : p.status),
@@ -349,6 +354,39 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
     );
   }
 
+
+  Future<void> _editOfficeCode(_Product product) async {
+    final controller = TextEditingController(text: product.officeCode);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('کد دفتر کالا'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(labelText: 'کد نوشته‌شده در دفتر'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('ذخیره')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || value == null) return;
+    try {
+      await ref.read(authedDioProvider).post<dynamic>(
+        '/products/${product.id}/office-code',
+        data: {'office_code': value},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('کد دفتر ذخیره شد.')));
+      setState(() => _future = _fetch());
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    }
+  }
 
   Future<String?> _askVariationValue(String title, String label, String initial) async {
     final controller = TextEditingController(text: initial);
