@@ -24,6 +24,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/file_000000004fcc91f58333c41560724f46.png
   # Vazirmatn (open-source) - see README "Fonts". Uncomment AFTER adding the files,
   # otherwise the build fails on missing assets.
   # fonts:
