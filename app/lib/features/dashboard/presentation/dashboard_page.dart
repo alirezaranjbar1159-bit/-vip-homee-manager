@@ -208,8 +208,6 @@ class _Header extends ConsumerWidget {
     final initial = user.displayName.isEmpty ? '?' : String.fromCharCode(user.displayName.runes.first);
     return Row(
       children: [
-        NotificationBell(userId: user.id.toString()),
-        const SizedBox(width: 4),
         Container(
           width: 48,
           height: 48,
@@ -232,6 +230,9 @@ class _Header extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(width: 4),
+        NotificationBell(userId: user.id.toString()),
+        const SizedBox(width: 4),
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_horiz_rounded, color: AppColors.gold, size: 27),
           color: AppColors.surfaceHigh,
