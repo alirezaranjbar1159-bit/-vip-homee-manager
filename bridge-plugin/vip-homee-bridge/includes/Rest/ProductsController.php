@@ -35,11 +35,14 @@ final class ProductsController
                 $from_where = "FROM {$wpdb->posts} AS p
                     LEFT JOIN {$wpdb->postmeta} AS sku
                         ON sku.post_id = p.ID AND sku.meta_key = '_sku'
+                    LEFT JOIN {$wpdb->postmeta} AS office_code
+                        ON office_code.post_id = p.ID AND office_code.meta_key = '_vipb_office_code'
                     WHERE p.post_type = 'product'
                         AND p.post_status IN ('publish', 'private', 'draft')
-                        AND (p.post_title LIKE %s OR sku.meta_value LIKE %s)";
+                        AND (p.post_title LIKE %s OR sku.meta_value LIKE %s OR office_code.meta_value LIKE %s)";
                 $total = (int) $wpdb->get_var($wpdb->prepare(
                     "SELECT COUNT(DISTINCT p.ID) {$from_where}",
+                    $like,
                     $like,
                     $like
                 ));
@@ -47,6 +50,7 @@ final class ProductsController
                     "SELECT DISTINCT p.ID {$from_where}
                      ORDER BY p.post_date DESC, p.ID DESC
                      LIMIT %d OFFSET %d",
+                    $like,
                     $like,
                     $like,
                     $per_page,
@@ -261,6 +265,35 @@ final class ProductsController
         });
     }
 
+    public static function update_office_code(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $product = self::find((int) $request->get_param('id'));
+            if (!$product) return new \WP_Error('vipb_not_found', 'Product not found.', ['status' => 404]);
+            $raw = $request->get_param('office_code');
+            if (!is_scalar($raw)) return new \WP_Error('vipb_invalid_office_code', 'Invalid office product code.', ['status' => 400]);
+            $code = sanitize_text_field(trim((string) $raw));
+            if (function_exists('mb_substr')) $code = mb_substr($code, 0, 64);
+            else $code = substr($code, 0, 64);
+            global $wpdb;
+            if ($code !== '') {
+                $duplicate = (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT post_id FROM {$wpdb->postmeta}
+                     WHERE meta_key = %s AND meta_value = %s AND post_id <> %d
+                     LIMIT 1",
+                    '_vipb_office_code', $code, (int) $product->get_id()
+                ));
+                if ($duplicate > 0) return new \WP_Error('vipb_duplicate_office_code', 'This office code is already assigned to another product.', ['status' => 409]);
+                update_post_meta($product->get_id(), '_vipb_office_code', $code);
+            } else {
+                delete_post_meta($product->get_id(), '_vipb_office_code');
+            }
+            self::audit('product_office_code_updated', $product, ['office_code' => $code]);
+            Cache::invalidate();
+            return ApiGuard::ok(['product' => self::present($product), 'updated' => 'office_code'], false);
+        });
+    }
+
     public static function update_status(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
@@ -306,6 +339,7 @@ final class ProductsController
             'permalink' => esc_url_raw($p->get_permalink()),
             // WooCommerce thumbnail URL; empty string when the product has no featured image.
             'image_url' => $p->get_image_id() ? esc_url_raw((string) wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail')) : '',
+            'office_code' => sanitize_text_field((string) $p->get_meta('_vipb_office_code', true)),
         ];
         if ($include_variations && $p->is_type('variable')) {
             $data['attributes'] = [];
