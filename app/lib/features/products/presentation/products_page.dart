@@ -482,25 +482,64 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
   @override
   void dispose() {
     for (final c in [_name, _office, _sku, _price, _sale, _stock, _attribute, _options]) { c.dispose(); }
+    for (final fields in _variationFields.values) { fields.dispose(); }
     super.dispose();
+  }
+
+  final Map<String, _VariationCreateFields> _variationFields = {};
+
+  List<String> get _parsedOptions => _options.text
+      .split(RegExp(r'[,،\\n]'))
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
+
+  void _syncVariationFields(List<String> options) {
+    for (final option in options) {
+      _variationFields.putIfAbsent(option, () => _VariationCreateFields());
+    }
+    final removed = _variationFields.keys.where((key) => !options.contains(key)).toList();
+    for (final key in removed) {
+      _variationFields.remove(key)?.dispose();
+    }
   }
 
   Future<void> _save() async {
     if (_busy) return;
     final name = _name.text.trim();
-    final price = double.tryParse(_price.text.trim());
-    final stock = int.tryParse(_stock.text.trim());
-    final saleText = _sale.text.trim();
-    final sale = saleText.isEmpty ? null : double.tryParse(saleText);
-    if (name.isEmpty || price == null || price < 0 || stock == null || stock < 0 ||
-        (saleText.isNotEmpty && (sale == null || sale < 0 || sale >= price))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام، قیمت و موجودی را درست وارد کنید؛ قیمت ویژه باید کمتر از قیمت عادی باشد.')));
+    final options = _parsedOptions;
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام کالا را وارد کنید.')));
       return;
     }
-    final options = _options.text.split(RegExp(r'[,،\n]')).map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
-    if (_type == 'variable' && (_attribute.text.trim().isEmpty || options.isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام ویژگی و حداقل یک سایز/مدل را وارد کنید.')));
-      return;
+    if (_type == 'simple') {
+      final price = double.tryParse(_price.text.trim());
+      final stock = int.tryParse(_stock.text.trim());
+      final saleText = _sale.text.trim();
+      final sale = saleText.isEmpty ? null : double.tryParse(saleText);
+      if (price == null || price < 0 || stock == null || stock < 0 ||
+          (saleText.isNotEmpty && (sale == null || sale < 0 || sale >= price))) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت و موجودی را درست وارد کنید؛ قیمت ویژه باید کمتر از قیمت عادی باشد.')));
+        return;
+      }
+    } else {
+      if (_attribute.text.trim().isEmpty || options.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام ویژگی و حداقل یک سایز/مدل را وارد کنید.')));
+        return;
+      }
+      for (final option in options) {
+        final fields = _variationFields[option]!;
+        final price = double.tryParse(fields.price.text.trim());
+        final stock = int.tryParse(fields.stock.text.trim());
+        final saleText = fields.sale.text.trim();
+        final sale = saleText.isEmpty ? null : double.tryParse(saleText);
+        if (price == null || price < 0 || stock == null || stock < 0 ||
+            (saleText.isNotEmpty && (sale == null || sale < 0 || sale >= price))) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('قیمت و موجودی مدل «$option» را بررسی کنید.')));
+          return;
+        }
+      }
     }
     setState(() => _busy = true);
     try {
@@ -508,15 +547,24 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
       final body = <String, dynamic>{
         'name': name, 'type': _type, 'status': 'draft',
         'office_code': _office.text.trim(), 'sku': _sku.text.trim(),
-        'regular_price': _price.text.trim(), 'sale_price': saleText,
-        'stock_quantity': stock,
       };
-      if (_type == 'variable') {
+      if (_type == 'simple') {
+        body.addAll({
+          'regular_price': _price.text.trim(),
+          'sale_price': _sale.text.trim(),
+          'stock_quantity': int.parse(_stock.text.trim()),
+        });
+      } else {
         final attr = _attribute.text.trim();
         body['attributes'] = [{'name': attr, 'options': options}];
-        body['variations'] = options.map((v) => {
-          'attributes': {attr: v}, 'regular_price': _price.text.trim(),
-          'sale_price': saleText, 'stock_quantity': stock,
+        body['variations'] = options.map((option) {
+          final fields = _variationFields[option]!;
+          return {
+            'attributes': {attr: option},
+            'regular_price': fields.price.text.trim(),
+            'sale_price': fields.sale.text.trim(),
+            'stock_quantity': int.parse(fields.stock.text.trim()),
+          };
         }).toList();
       }
       await dio.post<dynamic>('/products', data: body);
@@ -531,29 +579,46 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('افزودن کالا'),
-    content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      DropdownButtonFormField<String>(
-        initialValue: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
-        items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))],
-        onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
-      ),
-      TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام کالا')),
-      TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر')),
-      TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
-      if (_type == 'variable') ...[
-        TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)')),
-        TextField(controller: _options, maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
+  Widget build(BuildContext context) {
+    final options = _parsedOptions;
+    _syncVariationFields(options);
+    return AlertDialog(
+      title: const Text('افزودن کالا'),
+      content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          initialValue: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
+          items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))],
+          onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
+        ),
+        TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام کالا')),
+        TextField(controller: _office, decoration: const InputDecoration(labelText: 'کد دفتر')),
+        TextField(controller: _sku, decoration: const InputDecoration(labelText: 'شناسه کالا (اختیاری)')),
+        if (_type == 'variable') ...[
+          TextField(controller: _attribute, decoration: const InputDecoration(labelText: 'نام ویژگی (مثلاً سایز)')),
+          TextField(controller: _options, maxLines: 2, decoration: const InputDecoration(labelText: 'سایزها / مدل‌ها با ویرگول جدا شوند', hintText: '۹۰، ۱۲۰، ۱۴۰، ۱۶۰، ۱۸۰')),
+          for (final option in options) ...[
+            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 14, bottom: 4), child: Text('مدل / سایز: $option', style: const TextStyle(fontWeight: FontWeight.bold)))),
+            TextField(controller: _variationFields[option]!.price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
+            TextField(controller: _variationFields[option]!.sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
+            TextField(controller: _variationFields[option]!.stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی این مدل')),
+          ],
+        ] else ...[
+          TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
+          TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
+          TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
+        ],
+      ]))),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف')),
+        FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'در حال ثبت...' : 'ثبت کالا')),
       ],
-      TextField(controller: _price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت عادی')),
-      TextField(controller: _sale, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'قیمت ویژه (اختیاری)')),
-      TextField(controller: _stock, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'موجودی')),
-      if (_type == 'variable') const Padding(padding: EdgeInsets.only(top: 8), child: Text('در این نسخه آزمایشی قیمت و موجودی اولیه برای همه سایزها یکسان ثبت می‌شود؛ پس از ساخت می‌توان هر تنوع را جداگانه ویرایش کرد.', style: TextStyle(fontSize: 12))),
-    ]))),
-    actions: [
-      TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('انصراف')),
-      FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'در حال ثبت...' : 'ثبت کالا')),
-    ],
-  );
+    );
+  }
+}
+
+class _VariationCreateFields {
+  final price = TextEditingController();
+  final sale = TextEditingController();
+  final stock = TextEditingController(text: '0');
+  void dispose() { price.dispose(); sale.dispose(); stock.dispose(); }
 }
