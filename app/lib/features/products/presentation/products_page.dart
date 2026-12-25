@@ -13,11 +13,12 @@ import '../../auth/presentation/auth_controller.dart';
 class _Product {
   const _Product({required this.id, required this.name, required this.sku, required this.status, required this.type,
     required this.price, required this.regularPrice, required this.salePrice, required this.stock,
-    required this.stockStatus, required this.manageStock, required this.currency, this.variations = const []});
+    required this.stockStatus, required this.manageStock, required this.currency, this.imageUrl = '', this.variations = const []});
   final int id;
   final String name, sku, status, type, price, regularPrice, salePrice, stockStatus, currency;
   final int? stock;
   final bool manageStock;
+  final String imageUrl;
   final List<_Variation> variations;
 
   factory _Product.fromJson(Map<String, dynamic> j) => _Product(
@@ -27,6 +28,7 @@ class _Product {
     regularPrice: (j['regular_price'] ?? '').toString(), salePrice: (j['sale_price'] ?? '').toString(),
     stock: (j['stock_quantity'] as num?)?.toInt(), stockStatus: (j['stock_status'] ?? '').toString(),
     manageStock: j['manage_stock'] == true, currency: (j['currency'] ?? '').toString(),
+    imageUrl: (j['image_url'] ?? '').toString(),
     variations: (j['variations'] is List ? (j['variations'] as List).whereType<Map>().map((v) => _Variation.fromJson(Map<String, dynamic>.from(v))).toList() : const []),
   );
 }
@@ -194,10 +196,34 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _ProductDetailPage(productId: p.id))),
                           child: GoldCard(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [
-                              Expanded(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.goldLight))),
-                              Text(p.status == 'publish' ? 'منتشرشده' : (p.status == 'draft' ? 'پیش‌نویس' : p.status),
-                                style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: p.imageUrl.isEmpty
+                                  ? Container(width: 64, height: 64, color: AppColors.surfaceHigh,
+                                      alignment: Alignment.center,
+                                      child: const Icon(Icons.image_outlined, color: AppColors.textMuted, size: 26))
+                                  : Image.network(
+                                      p.imageUrl,
+                                      width: 64,
+                                      height: 64,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 160,
+                                      filterQuality: FilterQuality.low,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        width: 64, height: 64, color: AppColors.surfaceHigh,
+                                        alignment: Alignment.center,
+                                        child: const Icon(Icons.broken_image_outlined, color: AppColors.textMuted, size: 26),
+                                      ),
+                                    ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.goldLight)),
+                                const SizedBox(height: 5),
+                                Text(p.status == 'publish' ? 'منتشرشده' : (p.status == 'draft' ? 'پیش‌نویس' : p.status),
+                                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                              ])),
                             ]),
                             if (p.sku.isNotEmpty) Text('شناسه کالا: ${toPersianDigits(p.sku)}', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             const SizedBox(height: 8),
@@ -214,7 +240,7 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
                                 OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'sale_price'),
                                   icon: const Icon(Icons.sell_outlined), label: const Text('قیمت فروش ویژه')),
                               ],
-                              if (canStock) OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'stock'),
+                              if (canStock && p.type != 'variable') OutlinedButton.icon(onPressed: _busy ? null : () => _change(p, 'stock'),
                                 icon: const Icon(Icons.inventory_2_outlined), label: const Text('تغییر موجودی')),
                               if (canEdit) TextButton.icon(onPressed: _busy ? null : () => _toggleStatus(p),
                                 icon: const Icon(Icons.visibility_outlined), label: Text(p.status == 'publish' ? 'پیش‌نویس' : 'انتشار')),
@@ -303,7 +329,18 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
                 if (v.salePrice.isNotEmpty) _detailRow('قیمت ویژه', formatMoney(v.salePrice, p.currency)),
                 _detailRow('موجودی همین مدل', !v.manageStock ? 'از محصول مادر: ${v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!)}' : (v.stock == null ? 'نامشخص' : toPersianDigits(v.stock!))),
                 _detailRow('وضعیت', v.stockStatus == 'instock' ? 'موجود' : 'ناموجود'),
-                if (canEdit || canStock) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(onPressed: () => _editVariation(p.id, v, canEdit: canEdit, canStock: canStock), icon: const Icon(Icons.edit_outlined), label: Text(canEdit && canStock ? 'ویرایش قیمت و موجودی این مدل' : canEdit ? 'ویرایش قیمت این مدل' : 'ویرایش موجودی این مدل'))),
+                if (canEdit || canStock) Wrap(spacing: 8, runSpacing: 6, children: [
+                  if (canEdit) OutlinedButton.icon(
+                    onPressed: () => _editVariationPrice(p.id, v),
+                    icon: const Icon(Icons.price_change_outlined),
+                    label: const Text('تغییر قیمت'),
+                  ),
+                  if (canStock) OutlinedButton.icon(
+                    onPressed: () => _editVariationStock(p.id, v),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('تغییر موجودی'),
+                  ),
+                ]),
               ])))),
             ],
           ]);
@@ -321,39 +358,46 @@ class _ProductDetailPageState extends ConsumerState<_ProductDetailPage> {
     controller.dispose(); return result;
   }
 
-  Future<void> _editVariation(int productId, _Variation v, {required bool canEdit, required bool canStock}) async {
-    String? regular;
-    String? sale;
-    String? stock;
-    if (canEdit) {
-      regular = await _askVariationValue('قیمت عادی مدل', 'قیمت عادی', v.regularPrice);
-      if (!mounted || regular == null) return;
-      sale = await _askVariationValue('قیمت ویژه مدل', 'خالی = حذف تخفیف', v.salePrice);
-      if (!mounted || sale == null) return;
-    }
-    if (canStock) {
-      stock = await _askVariationValue('موجودی مدل', 'تعداد موجودی', v.stock?.toString() ?? '0');
-      if (!mounted || stock == null) return;
-    }
-    final rp = regular == null ? null : double.tryParse(regular);
-    final sp = sale == null || sale.isEmpty ? null : double.tryParse(sale);
-    final st = stock == null ? null : int.tryParse(stock);
-    if ((canEdit && (rp == null || rp < 0 || (sale!.isNotEmpty && (sp == null || sp < 0 || sp >= rp)))) ||
-        (canStock && (st == null || st < 0))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت یا موجودی معتبر نیست.'))); return;
+  Future<void> _editVariationPrice(int productId, _Variation v) async {
+    final regular = await _askVariationValue('قیمت عادی مدل', 'قیمت عادی', v.regularPrice);
+    if (!mounted || regular == null) return;
+    final sale = await _askVariationValue('قیمت ویژه مدل', 'خالی = حذف تخفیف', v.salePrice);
+    if (!mounted || sale == null) return;
+
+    final rp = double.tryParse(regular);
+    final sp = sale.isEmpty ? null : double.tryParse(sale);
+    if (rp == null || rp < 0 || (sale.isNotEmpty && (sp == null || sp < 0 || sp >= rp))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت معتبر نیست. قیمت ویژه باید از قیمت عادی کمتر باشد.')));
+      return;
     }
     try {
-      final dio = ref.read(authedDioProvider);
-      if (canEdit) {
-        await dio.post<dynamic>('/products/$productId/variations/${v.id}/price',
-          data: {'regular_price': regular, 'sale_price': sale});
-      }
-      if (canStock) {
-        await dio.post<dynamic>('/products/$productId/variations/${v.id}/stock',
-          data: {'stock_quantity': st});
-      }
+      await ref.read(authedDioProvider).post<dynamic>(
+        '/products/$productId/variations/${v.id}/price',
+        data: {'regular_price': regular, 'sale_price': sale},
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تغییرات این تنوع ذخیره شد.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('قیمت این تنوع ذخیره شد.')));
+      setState(() => _future = _fetch());
+    } on DioException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+    }
+  }
+
+  Future<void> _editVariationStock(int productId, _Variation v) async {
+    final stock = await _askVariationValue('موجودی مدل', 'تعداد موجودی', v.stock?.toString() ?? '0');
+    if (!mounted || stock == null) return;
+    final quantity = int.tryParse(stock);
+    if (quantity == null || quantity < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('موجودی باید عدد صحیح و غیرمنفی باشد.')));
+      return;
+    }
+    try {
+      await ref.read(authedDioProvider).post<dynamic>(
+        '/products/$productId/variations/${v.id}/stock',
+        data: {'stock_quantity': quantity},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('موجودی این تنوع ذخیره شد.')));
       setState(() => _future = _fetch());
     } on DioException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
