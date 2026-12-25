@@ -136,7 +136,7 @@ namespace {
     // --- Routes: real registration of the current route table
     Routes::register();
     $reg = Routes::registry();
-    check('36 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 11 product + 2 sales + 5 staff routes)', count($reg) === 36);
+    check('39 routes registered (7 auth/core + 1 dashboard + 6 order + 4 customer + 13 product + 2 sales + 5 staff routes)', count($reg) === 39);
     $storeRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/orders') === 0 || strpos($r['path'], '/dashboard') === 0;
     }));
@@ -144,13 +144,22 @@ namespace {
     $productRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/products') === 0;
     }));
-    check('eleven product routes are registered, including product creation', count($productRoutes) === 11);
+    check('thirteen product routes are registered, including product creation, media upload and deletion', count($productRoutes) === 13);
     check('product read routes remain GET', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'GET' && !$r['guarded'];
     })) === 3);
-    check('all eight product mutation routes are guarded', count(array_filter($productRoutes, static function ($r) {
+    check('nine product POST routes are guarded', count(array_filter($productRoutes, static function ($r) {
         return $r['methods'] === 'POST' && $r['guarded'];
-    })) === 8);
+    })) === 10);
+    check('product deletion is a separately guarded DELETE route', count(array_filter($productRoutes, static function ($r) {
+        return $r['path'] === '/products/(?P<id>\\\\d{1,12})' && $r['methods'] === 'DELETE' && $r['guarded'];
+    })) === 1);
+    check('media upload is a separately guarded product mutation', count(array_filter($productRoutes, static function ($r) {
+        return $r['path'] === '/products/media' && $r['methods'] === 'POST' && $r['guarded'];
+    })) === 1);
+    check('product categories are exposed as a read-only route', count(array_filter($reg, static function ($r) {
+        return $r['path'] === '/product-categories' && $r['methods'] === 'GET' && !$r['guarded'];
+    })) === 1);
     check('office-code route is a separately guarded product mutation', count(array_filter($productRoutes, static function ($r) {
         return $r['path'] === '/products/(?P<id>\\d{1,12})/office-code'
             && $r['methods'] === 'POST' && $r['guarded'];
@@ -178,9 +187,9 @@ namespace {
         return WritePolicy::is_write_method($r['methods']) && !$r['guarded'];
     });
     check('no unguarded store-write route exists', count($unguardedWrites) === 0);
-    check('all sixteen data mutation routes are guarded', count(array_filter($reg, static function ($r) {
+    check('all eighteen data mutation routes are guarded', count(array_filter($reg, static function ($r) {
         return $r['guarded'];
-    })) === 16);
+    })) === 18);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
     })) === 36);

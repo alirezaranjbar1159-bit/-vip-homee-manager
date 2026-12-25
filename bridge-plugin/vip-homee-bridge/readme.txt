@@ -1,7 +1,7 @@
 === VIP HOMEE Bridge ===
 Requires at least: 5.8
 Requires PHP: 7.4
-Stable tag: 0.2.7
+Stable tag: 0.2.8
 License: GPLv2 or later
 
 API امن مخصوص اپلیکیشن اندروید VIP HOMEE Manager (ورود، توکن، سلامت، حالت فقط‌خواندنی، صفحه‌ی تنظیمات مدیر).
