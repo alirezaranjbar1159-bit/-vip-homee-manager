@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/jalali.dart';
@@ -56,10 +55,6 @@ class DashboardPage extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             children: [
               _Header(user: user),
-              if (AppConfig.isStaging) ...[
-                const SizedBox(height: 12),
-                const _StagingStrip(),
-              ],
               const SizedBox(height: 16),
               ...summary.when(
                 loading: () => const [Padding(padding: EdgeInsets.symmetric(vertical: 80), child: LoadingView(message: 'در حال دریافت اطلاعات فروشگاه...'))],
@@ -223,19 +218,6 @@ class _Header extends ConsumerWidget {
     } on ApiError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('انجام نشد: ${e.userMessage}')));
     }
-  }
-}
-
-class _StagingStrip extends StatelessWidget {
-  const _StagingStrip();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-      decoration: BoxDecoration(color: AppColors.warning.withAlpha(36), borderRadius: BorderRadius.circular(12)),
-      child: const Text('نسخه‌ی آزمایشی (Staging)', textAlign: TextAlign.center, style: TextStyle(color: AppColors.warning, fontSize: 13)),
-    );
   }
 }
 
