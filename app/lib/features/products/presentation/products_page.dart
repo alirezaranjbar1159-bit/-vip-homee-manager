@@ -525,49 +525,72 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
   }
 
   Future<void> _loadCategories() async {
+    final dio = ProviderScope.containerOf(context).read(authedDioProvider);
     try {
-      final dio = ProviderScope.containerOf(context).read(authedDioProvider);
       final response = await dio.get<dynamic>('/product-categories');
+      if (!mounted) return;
       final data = response.data;
       if (data is Map && data['items'] is List) {
-        if (mounted) setState(() {
-          _categories = (data['items'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        setState(() {
+          _categories = (data['items'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
           _loadingCategories = false;
         });
-      } else if (mounted) setState(() => _loadingCategories = false);
+      } else {
+        setState(() => _loadingCategories = false);
+      }
     } catch (_) {
-      if (mounted) setState(() => _loadingCategories = false);
+      if (!mounted) return;
+      setState(() => _loadingCategories = false);
     }
   }
 
   Future<void> _pickImage() async {
+    final dio = ProviderScope.containerOf(context).read(authedDioProvider);
     try {
-      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
       if (picked == null || !mounted) return;
       final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       if (bytes.length > 5 * 1024 * 1024) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حجم عکس باید حداکثر ۵ مگابایت باشد.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('حجم عکس باید حداکثر ۵ مگابایت باشد.')),
+        );
         return;
       }
       setState(() => _busy = true);
-      final dio = ProviderScope.containerOf(context).read(authedDioProvider);
       final response = await dio.post<dynamic>('/products/media', data: {
         'filename': picked.name,
         'image_base64': base64Encode(bytes),
       });
+      if (!mounted) return;
       final data = response.data;
       if (data is Map && data['image_id'] != null) {
-        if (mounted) setState(() {
+        setState(() {
           _imageId = (data['image_id'] as num).toInt();
           _imageUrl = (data['url'] ?? '').toString();
         });
       }
     } on DioException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ApiError.fromDio(e).userMessage)));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ApiError.fromDio(e).userMessage)),
+      );
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انتخاب یا بارگذاری عکس انجام نشد.')));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('انتخاب یا بارگذاری عکس انجام نشد.')),
+      );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 
