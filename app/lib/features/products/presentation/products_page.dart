@@ -535,7 +535,7 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
     title: const Text('افزودن کالا'),
     content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       DropdownButtonFormField<String>(
-        value: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
+        initialValue: _type, decoration: const InputDecoration(labelText: 'نوع کالا'),
         items: const [DropdownMenuItem(value: 'simple', child: Text('ساده')), DropdownMenuItem(value: 'variable', child: Text('متغیر'))],
         onChanged: _busy ? null : (v) => setState(() => _type = v ?? 'simple'),
       ),
