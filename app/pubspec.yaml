@@ -1,7 +1,7 @@
 name: vip_homee_manager
 description: VIP HOMEE Manager - independent store management app (Android first).
 publish_to: "none"
-version: 0.2.4+8
+version: 0.2.5+9
 
 environment:
   # material_ui >= 1.4.0 needs Flutter 3.47 / Dart 3.13 (Material/Cupertino left the SDK, see docs/STAGE0_REPORT.md)
