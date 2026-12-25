@@ -128,7 +128,8 @@ final class ProductsController
                     'price' => (string) $variation->get_price(),
                     'currency' => get_woocommerce_currency(),
                     'stock_quantity' => $stockQuantity !== null ? (int) $stockQuantity : null,
-                    'manage_stock' => $stockManager instanceof \WC_Product ? (bool) $stockManager->get_manage_stock() : (bool) $variation->get_manage_stock(),
+                    'manage_stock' => $variation->get_manage_stock() === true,
+                    'stock_source' => $stockManagerId === (int) $variation->get_id() ? 'variation' : 'parent',
                     'stock_status' => sanitize_key($variation->get_stock_status()),
                     'type' => 'variation',
                     'status' => $variation->variation_is_active() && $variation->variation_is_visible() ? 'publish' : 'private',
@@ -303,6 +304,8 @@ final class ProductsController
             'stock_status' => sanitize_key($p->get_stock_status()),
             'manage_stock' => (bool) $p->get_manage_stock(),
             'permalink' => esc_url_raw($p->get_permalink()),
+            // WooCommerce thumbnail URL; empty string when the product has no featured image.
+            'image_url' => $p->get_image_id() ? esc_url_raw((string) wp_get_attachment_image_url($p->get_image_id(), 'woocommerce_thumbnail')) : '',
         ];
         if ($include_variations && $p->is_type('variable')) {
             $data['attributes'] = [];
@@ -341,7 +344,8 @@ final class ProductsController
                     'attributes' => $attrs, 'regular_price' => (string) $variation->get_regular_price(),
                     'sale_price' => (string) $variation->get_sale_price(), 'price' => (string) $variation->get_price(),
                     'stock_quantity' => $stock_quantity !== null ? (int) $stock_quantity : null,
-                    'stock_status' => sanitize_key($variation->get_stock_status()), 'manage_stock' => $manage_stock,
+                    'stock_status' => sanitize_key($variation->get_stock_status()), 'manage_stock' => $variation->get_manage_stock() === true,
+                    'stock_source' => $stock_manager_id === (int) $variation->get_id() ? 'variation' : 'parent',
                 ];
             }
         }
