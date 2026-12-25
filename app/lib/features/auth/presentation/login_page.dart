@@ -48,73 +48,165 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget build(BuildContext context) {
     final notice = _error ?? widget.notice;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _form,
-                child: AutofillGroup(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const SizedBox(height: 24),
-                    const Icon(Icons.king_bed_outlined, size: 68, color: AppColors.gold),
-                    const SizedBox(height: 12),
-                    const Text('VIP HOMEE', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.gold, letterSpacing: 1.5)),
-                    const Text('Manager', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, color: AppColors.goldLight)),
-                    const SizedBox(height: 8),
-                    const Text('مدیریت حرفه‌ای فروشگاه کالای خواب', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
-                    const SizedBox(height: 28),
-                    TextFormField(
-                      controller: _user,
-                      enabled: !_busy,
-                      textDirection: TextDirection.ltr,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.username],
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'نام کاربری یا ایمیل', prefixIcon: Icon(Icons.person_outline)),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'نام کاربری را وارد کنید' : null,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _pass,
-                      enabled: !_busy,
-                      obscureText: _hide,
-                      textDirection: TextDirection.ltr,
-                      autofillHints: const [AutofillHints.password],
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        labelText: 'رمز عبور',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                          onPressed: () => setState(() => _hide = !_hide),
+      backgroundColor: const Color(0xFF080A0B),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/file_000000004fcc91f58333c41560724f46.png',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x9905090B),
+                  Color(0x6605090B),
+                  Color(0xE6080A0B),
+                ],
+                stops: [0.0, 0.42, 1.0],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 430),
+                  child: Form(
+                    key: _form,
+                    child: AutofillGroup(
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+                        decoration: BoxDecoration(
+                          color: const Color(0xD90A0D0F),
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(color: AppColors.gold.withOpacity(0.48), width: 1.1),
+                          boxShadow: const [
+                            BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 14)),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Icon(Icons.king_bed_outlined, size: 62, color: AppColors.gold),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'VIP HOMEE',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.gold,
+                                letterSpacing: 2,
+                              ),
+                            ),
+                            const Text(
+                              'MANAGER',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.turquoise,
+                                letterSpacing: 4,
+                              ),
+                            ),
+                            const SizedBox(height: 9),
+                            const Text(
+                              'مدیریت حرفه‌ای فروشگاه کالای خواب',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.white70, fontSize: 13),
+                            ),
+                            const SizedBox(height: 28),
+                            TextFormField(
+                              controller: _user,
+                              enabled: !_busy,
+                              textDirection: TextDirection.ltr,
+                              keyboardType: TextInputType.emailAddress,
+                              autofillHints: const [AutofillHints.username],
+                              textInputAction: TextInputAction.next,
+                              style: const TextStyle(color: Colors.white),
+                              decoration: const InputDecoration(
+                                labelText: 'نام کاربری یا ایمیل',
+                                prefixIcon: Icon(Icons.person_outline),
+                              ),
+                              validator: (v) => (v == null || v.trim().isEmpty) ? 'نام کاربری را وارد کنید' : null,
+                            ),
+                            const SizedBox(height: 15),
+                            TextFormField(
+                              controller: _pass,
+                              enabled: !_busy,
+                              obscureText: _hide,
+                              textDirection: TextDirection.ltr,
+                              autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) => _submit(),
+                              style: const TextStyle(color: Colors.white),
+                              decoration: InputDecoration(
+                                labelText: 'رمز عبور',
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                suffixIcon: IconButton(
+                                  icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                                  onPressed: () => setState(() => _hide = !_hide),
+                                ),
+                              ),
+                              validator: (v) => (v == null || v.isEmpty) ? 'رمز عبور را وارد کنید' : null,
+                            ),
+                            Row(
+                              children: [
+                                Checkbox(
+                                  value: _remember,
+                                  activeColor: AppColors.turquoise,
+                                  onChanged: _busy ? null : (v) => setState(() => _remember = v ?? false),
+                                ),
+                                const Expanded(
+                                  child: Text('مرا به خاطر بسپار', style: TextStyle(color: Colors.white70)),
+                                ),
+                              ],
+                            ),
+                            if (notice != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                notice,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: _error != null ? AppColors.danger : AppColors.warning,
+                                  height: 1.6,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 20),
+                            SizedBox(
+                              height: 52,
+                              child: FilledButton(
+                                onPressed: _busy ? null : _submit,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.turquoise,
+                                  foregroundColor: const Color(0xFF061012),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                                child: _busy
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black),
+                                      )
+                                    : const Text('ورود به پنل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      validator: (v) => (v == null || v.isEmpty) ? 'رمز عبور را وارد کنید' : null,
                     ),
-                    Row(children: [
-                      Checkbox(value: _remember, activeColor: AppColors.turquoise, onChanged: _busy ? null : (v) => setState(() => _remember = v ?? false)),
-                      const Expanded(child: Text('مرا به خاطر بسپار', style: TextStyle(color: AppColors.textMuted))),
-                    ]),
-                    if (notice != null) ...[
-                      const SizedBox(height: 14),
-                      Text(notice, style: TextStyle(color: _error != null ? AppColors.danger : AppColors.warning, height: 1.6)),
-                    ],
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      child: _busy
-                          ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
-                          : const Text('ورود به پنل'),
-                    ),
-                  ]),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
