@@ -10,6 +10,59 @@ defined('ABSPATH') || exit;
 /** Creates WooCommerce simple and variable products from the Manager app. */
 final class ProductCreateController
 {
+    public static function categories(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () {
+            $terms = get_terms(['taxonomy' => 'product_cat', 'hide_empty' => false]);
+            if (is_wp_error($terms)) return $terms;
+            $items = [];
+            foreach ($terms as $term) {
+                $items[] = ['id' => (int) $term->term_id, 'name' => sanitize_text_field($term->name), 'parent' => (int) $term->parent];
+            }
+            return ApiGuard::ok(['items' => $items], false);
+        });
+    }
+
+    public static function upload_image(\WP_REST_Request $request)
+    {
+        return ApiGuard::run($request, static function () use ($request) {
+            $encoded = (string) $request->get_param('image_base64');
+            $filename = sanitize_file_name((string) $request->get_param('filename'));
+            if ($encoded === '' || strlen($encoded) > 7000000 || $filename === '') {
+                return new \WP_Error('vipb_invalid_image', 'تصویر معتبر نیست یا حجم آن بیش از حد مجاز است.', ['status' => 400]);
+            }
+            $binary = base64_decode($encoded, true);
+            if ($binary === false || strlen($binary) > 5 * 1024 * 1024) {
+                return new \WP_Error('vipb_invalid_image', 'حجم تصویر باید حداکثر ۵ مگابایت باشد.', ['status' => 400]);
+            }
+            $info = function_exists('getimagesizefromstring') ? getimagesizefromstring($binary) : false;
+            if (!$info || empty($info['mime']) || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                return new \WP_Error('vipb_invalid_image_type', 'فقط تصویر JPG، PNG یا WebP پذیرفته می‌شود.', ['status' => 400]);
+            }
+            if (!function_exists('wp_upload_bits')) {
+                require_once ABSPATH . 'wp-admin/includes/file.php';
+                require_once ABSPATH . 'wp-admin/includes/image.php';
+                require_once ABSPATH . 'wp-admin/includes/media.php';
+            }
+            $upload = wp_upload_bits($filename, null, $binary);
+            if (!empty($upload['error'])) return new \WP_Error('vipb_image_upload_failed', 'بارگذاری تصویر انجام نشد.', ['status' => 500]);
+            $type = wp_check_filetype($filename, null);
+            $attachment = [
+                'post_mime_type' => $type['type'] ?: $info['mime'],
+                'post_title' => sanitize_text_field(pathinfo($filename, PATHINFO_FILENAME)),
+                'post_status' => 'inherit',
+            ];
+            $attachment_id = wp_insert_attachment($attachment, $upload['file']);
+            if (is_wp_error($attachment_id) || !$attachment_id) {
+                @unlink($upload['file']);
+                return new \WP_Error('vipb_image_upload_failed', 'ثبت تصویر انجام نشد.', ['status' => 500]);
+            }
+            $metadata = wp_generate_attachment_metadata($attachment_id, $upload['file']);
+            if (is_array($metadata)) wp_update_attachment_metadata($attachment_id, $metadata);
+            return ApiGuard::ok(['image_id' => (int) $attachment_id, 'url' => esc_url_raw(wp_get_attachment_url($attachment_id))], false);
+        });
+    }
+
     public static function create(\WP_REST_Request $request)
     {
         return ApiGuard::run($request, static function () use ($request) {
@@ -80,11 +133,36 @@ final class ProductCreateController
                     $product->set_attributes($attributes);
                 }
                 $product->set_name($name);
+                $description = wp_kses_post((string) $request->get_param('description'));
+                $product->set_description($description);
+                $slug = sanitize_title((string) $request->get_param('slug'));
+                if ($slug !== '') $product->set_slug($slug);
                 $product->set_status($status);
                 if ($sku !== '') $product->set_sku($sku);
                 $product_id = $product->save();
                 if (!$product_id) return new \WP_Error('vipb_product_create_failed', 'ذخیره محصول ناموفق بود.', ['status' => 500]);
                 if ($office_code !== '') update_post_meta($product_id, '_vipb_office_code', $office_code);
+                $image_id = absint($request->get_param('image_id'));
+                if ($image_id > 0 && get_post_type($image_id) === 'attachment') {
+                    $savedProduct = wc_get_product($product_id);
+                    if ($savedProduct) { $savedProduct->set_image_id($image_id); $savedProduct->save(); }
+                }
+                $category_ids = $request->get_param('category_ids');
+                if (is_array($category_ids)) {
+                    $valid_ids = array_values(array_filter(array_map('absint', $category_ids), static function ($id) {
+                        return $id > 0 && term_exists($id, 'product_cat');
+                    }));
+                    wp_set_object_terms($product_id, $valid_ids, 'product_cat');
+                }
+                $seo = [
+                    '_yoast_wpseo_title' => 'seo_title',
+                    '_yoast_wpseo_metadesc' => 'seo_description',
+                    '_yoast_wpseo_focuskw' => 'seo_focus_keyphrase',
+                ];
+                foreach ($seo as $meta_key => $param) {
+                    $value = sanitize_text_field((string) $request->get_param($param));
+                    if ($value !== '') update_post_meta($product_id, $meta_key, $value);
+                }
 
                 if ($type === 'variable') {
                     $attribute_names = array_map(static function ($a) { return $a->get_name(); }, $attributes);
