@@ -57,11 +57,6 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
   List<_Product> _items = [];
   bool _loading = true;
   bool _busy = false;
-  bool _loadingCategories = true;
-  List<Map<String, dynamic>> _categories = [];
-  int? _categoryId;
-  int? _imageId;
-  String _imageUrl = '';
   String? _error;
 
   Dio get _dio => ref.read(authedDioProvider);
@@ -517,6 +512,11 @@ class _CreateProductDialogState extends State<_CreateProductDialog> {
   final _options = TextEditingController();
   String _type = 'simple';
   bool _busy = false;
+  bool _loadingCategories = true;
+  List<Map<String, dynamic>> _categories = [];
+  int? _categoryId;
+  int? _imageId;
+  String _imageUrl = '';
 
   @override
   void initState() {
