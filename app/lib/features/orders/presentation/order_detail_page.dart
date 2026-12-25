@@ -32,7 +32,7 @@ class OrderDetailPage extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'اشتراک‌گذاری فاکتور',
-            onPressed: detail.valueOrNull == null ? null : () => _shareOrderInvoice(detail.valueOrNull!),
+            onPressed: detail.valueOrNull == null ? null : () => _shareOrderInvoice(context, detail.valueOrNull!),
             icon: const Icon(Icons.share_outlined, color: AppColors.gold),
           ),
         ],
@@ -400,7 +400,8 @@ class _AddressCard extends StatelessWidget {
 }
 
 
-Future<void> _shareOrderInvoice(OrderDetail order) async {
+Future<void> _shareOrderInvoice(BuildContext context, OrderDetail order) async {
+  try {
   final s = order.summary;
   final font = await PdfGoogleFonts.notoNaskhArabicRegular();
   final document = pw.Document();
@@ -500,4 +501,11 @@ Future<void> _shareOrderInvoice(OrderDetail order) async {
     bytes: await document.save(),
     filename: 'VIP-HOMEE-invoice-' + s.number + '.pdf',
   );
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ساخت یا اشتراک‌گذاری فاکتور انجام نشد. اتصال اینترنت را بررسی کنید.')),
+      );
+    }
+  }
 }

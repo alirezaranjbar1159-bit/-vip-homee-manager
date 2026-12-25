@@ -75,7 +75,7 @@ class _NotificationBellState extends ConsumerState<NotificationBell> {
       tooltip: 'اعلان‌ها',
       onPressed: () async {
         await _load();
-        if (!mounted) return;
+        if (!context.mounted) return;
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => _NotificationInbox(
             items: List<Map<String, dynamic>>.from(_items),
