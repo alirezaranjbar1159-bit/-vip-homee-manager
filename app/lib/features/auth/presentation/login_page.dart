@@ -85,7 +85,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         decoration: BoxDecoration(
                           color: const Color(0xD90A0D0F),
                           borderRadius: BorderRadius.circular(26),
-                          border: Border.all(color: AppColors.gold.withOpacity(0.48), width: 1.1),
+                          border: Border.all(color: AppColors.gold.withValues(alpha: 0.48), width: 1.1),
                           boxShadow: const [
                             BoxShadow(color: Colors.black54, blurRadius: 30, offset: Offset(0, 14)),
                           ],
