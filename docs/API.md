@@ -1,4 +1,4 @@
-# مستندات API — Bridge نسخه ۰.۲.۳ (api_version = 1)
+# مستندات API — Bridge نسخه ۰.۲.۷ (api_version = 1)
 
 پایه: `https://<سایت>/wp-json/vipmanager/v1` — همه‌ی پاسخ‌ها JSON و با `Cache-Control: no-store`.
 خطاها در قالب استاندارد وردپرس‌اند: `{"code": "...", "message": "...", "data": {"status": N}}`.
@@ -106,6 +106,9 @@ customers: { registered: int }
 
 ### POST `/products/{id}/variations/{variation_id}/stock` — مجوز `products.update_stock`
 ورودی: `stock_quantity` (عدد صحیح نامنفی). فقط موجودی همان تنوع تغییر می‌کند؛ این مسیر مستقل از مجوز ویرایش قیمت است. پس از ذخیره، قیمت‌های والد همگام و کش محصول باطل می‌شود.
+
+### POST `/products/{id}/office-code` — مجوز `products.edit`
+ثبت، تغییر یا پاک‌کردن کد اختصاصی دفتر برای محصول والد (از جمله محصول متغیر). ورودی JSON: `{office_code}`، رشته حداکثر ۶۴ نویسه؛ رشته‌ی خالی کد را پاک می‌کند. کد در متای خصوصی `_vipb_office_code` ذخیره می‌شود و باید در کل کاتالوگ یکتا باشد؛ کد تکراری با HTTP 409 و `vipb_duplicate_office_code` رد می‌شود. پاسخ محصول شامل `office_code` است. جست‌وجوی `GET /products?search=...` با نام، SKU یا کد دفتر والد مطابقت می‌کند؛ کد دفتر برای هر محصول متغیر یک‌بار ثبت می‌شود و تنوع‌ها همچنان از مسیر variations مدیریت می‌شوند.
 
 ### POST `/products/{id}/status` — مجوز `products.edit`
 ورودی: `{status}` فقط یکی از `publish`، `draft` یا `private`.
