@@ -192,7 +192,7 @@ namespace {
     })) === 18);
     check('every route is in the vipmanager/v1 namespace', count(array_filter($GLOBALS['vipb_registered'], static function ($x) {
         return $x['ns'] === 'vipmanager/v1';
-    })) === 36);
+    })) === 39);
     $salesRoutes = array_values(array_filter($reg, static function ($r) {
         return strpos($r['path'], '/sales/') === 0;
     }));
