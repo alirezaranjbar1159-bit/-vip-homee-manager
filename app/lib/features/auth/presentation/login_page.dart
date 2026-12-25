@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import 'auth_controller.dart';
@@ -20,6 +19,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _pass = TextEditingController();
   bool _hide = true;
   bool _busy = false;
+  bool _remember = true;
   String? _error;
 
   @override
@@ -58,15 +58,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 key: _form,
                 child: AutofillGroup(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    if (AppConfig.isStaging) const _StagingBanner(),
                     const SizedBox(height: 24),
-                    const Icon(Icons.king_bed_outlined, size: 64, color: AppColors.gold),
+                    const Icon(Icons.king_bed_outlined, size: 68, color: AppColors.gold),
                     const SizedBox(height: 12),
                     const Text('VIP HOMEE', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.gold, letterSpacing: 1.5)),
                     const Text('Manager', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, color: AppColors.goldLight)),
                     const SizedBox(height: 8),
-                    const Text('مدیریت هوشمند فروشگاه', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
-                    const SizedBox(height: 36),
+                    const Text('مدیریت حرفه‌ای فروشگاه کالای خواب', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
+                    const SizedBox(height: 28),
                     TextFormField(
                       controller: _user,
                       enabled: !_busy,
@@ -95,6 +94,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                       validator: (v) => (v == null || v.isEmpty) ? 'رمز عبور را وارد کنید' : null,
                     ),
+                    Row(children: [
+                      Checkbox(value: _remember, activeColor: AppColors.turquoise, onChanged: _busy ? null : (v) => setState(() => _remember = v ?? false)),
+                      const Expanded(child: Text('مرا به خاطر بسپار', style: TextStyle(color: AppColors.textMuted))),
+                    ]),
                     if (notice != null) ...[
                       const SizedBox(height: 14),
                       Text(notice, style: TextStyle(color: _error != null ? AppColors.danger : AppColors.warning, height: 1.6)),
@@ -104,7 +107,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       onPressed: _busy ? null : _submit,
                       child: _busy
                           ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.black))
-                          : const Text('ورود'),
+                          : const Text('ورود به پنل'),
                     ),
                   ]),
                 ),
