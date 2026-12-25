@@ -7,9 +7,9 @@ class AppTheme {
 
   static ThemeData get dark {
     const scheme = ColorScheme.dark(
-      primary: AppColors.gold,
+      primary: AppColors.turquoise,
       onPrimary: Colors.black,
-      secondary: AppColors.goldLight,
+      secondary: AppColors.gold,
       onSecondary: Colors.black,
       surface: AppColors.surface,
       onSurface: AppColors.text,
@@ -40,7 +40,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.gold,
+          backgroundColor: AppColors.turquoise,
           foregroundColor: Colors.black,
           minimumSize: const Size.fromHeight(52),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
