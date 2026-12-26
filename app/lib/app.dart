@@ -7,6 +7,7 @@ import 'core/widgets/state_views.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/auth/presentation/login_page.dart';
 import 'features/auth/presentation/offline_page.dart';
+import 'features/auth/presentation/ostrich_loading_view.dart';
 import 'features/dashboard/presentation/dashboard_page.dart';
 
 class VipHomeeApp extends StatelessWidget {
@@ -60,7 +61,7 @@ class _AppGate extends ConsumerWidget {
     if (!AppConfig.isConfigured) return const _ConfigErrorPage();
     final auth = ref.watch(authControllerProvider);
     return switch (auth) {
-      AuthLoading() => const Scaffold(body: LoadingView(message: 'در حال بررسی نشست...')),
+      AuthLoading() => const OstrichLoadingView(),
       Unauthenticated(:final message) => LoginPage(notice: message),
       Offline(:final error) => OfflinePage(error: error),
       Authenticated() => const DashboardPage(),
