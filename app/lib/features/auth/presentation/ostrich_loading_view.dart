@@ -175,8 +175,8 @@ class _RunningOstrichPainter extends CustomPainter {
     }
 
     // Rounded body and layered feather details.
-    canvas.drawOval(const Rect.fromCenter(center: Offset(-5, 91), width: 112, height: 73), goldPaint);
-    canvas.drawOval(const Rect.fromCenter(center: Offset(-5, 83), width: 92, height: 52), darkGold);
+    canvas.drawOval(Rect.fromCenter(center: const Offset(-5, 91), width: 112, height: 73), goldPaint);
+    canvas.drawOval(Rect.fromCenter(center: const Offset(-5, 83), width: 92, height: 52), darkGold);
     for (var row = 0; row < 3; row++) {
       for (var col = 0; col < 7; col++) {
         final x = -43.0 + col * 12;
