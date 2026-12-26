@@ -41,7 +41,7 @@ class _OstrichLoadingViewState extends State<OstrichLoadingView>
                   AnimatedBuilder(
                     animation: _controller,
                     builder: (context, _) => CustomPaint(
-                      size: const Size(double.infinity, 252),
+                      size: const Size(360, 252),
                       painter: _RunningOstrichPainter(_controller.value),
                     ),
                   ),
@@ -219,7 +219,7 @@ class _RunningOstrichPainter extends CustomPainter {
     // Two independently animated long legs with feet.
     for (var leg = 0; leg < 2; leg++) {
       final swing = math.sin(phase + leg * math.pi);
-      final lift = math.max(0.0, swing) * 17;
+      final lift = (math.max(0.0, swing) * 17).toDouble();
       final hip = Offset(leg == 0 ? -22 : 17, 119);
       final knee = Offset(hip.dx + swing * 22, 151 - lift);
       final ankle = Offset(knee.dx + swing * 19, 183 - lift);
