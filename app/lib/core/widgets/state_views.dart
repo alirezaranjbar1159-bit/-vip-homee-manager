@@ -119,8 +119,9 @@ class _MiniOstrichPainter extends CustomPainter {
     for (var i = 0; i < 2; i++) {
       final swing = math.sin(phase + i * math.pi);
       final hip = Offset(i == 0 ? 42 : 59, 53);
-      final knee = Offset(hip.dx + swing * 9, 63 - math.max(0, swing) * 7);
-      final ankle = Offset(knee.dx + swing * 8, 70 - math.max(0, swing) * 7);
+      final lift = math.max(0.0, swing).toDouble() * 7;
+      final knee = Offset(hip.dx + swing * 9, 63 - lift);
+      final ankle = Offset(knee.dx + swing * 8, 70 - lift);
       final legPaint = Paint()
         ..color = i == 0 ? paleGold : gold
         ..strokeWidth = 2.8
