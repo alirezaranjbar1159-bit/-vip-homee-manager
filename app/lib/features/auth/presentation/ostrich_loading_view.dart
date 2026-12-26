@@ -58,7 +58,7 @@ class _OstrichLoadingViewState extends State<OstrichLoadingView>
                   ),
                   const SizedBox(height: 7),
                   const Text(
-                    'در حال آماده‌سازی فروشگاه...',
+                    'در حال بررسی نشست...',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Color(0xFFD8CBA9),
@@ -70,7 +70,7 @@ class _OstrichLoadingViewState extends State<OstrichLoadingView>
                   ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: const LinearProgressIndicator(
-                      minHeight: 3,
+                      minHeight: 5,
                       backgroundColor: Color(0x553D3424),
                       valueColor: AlwaysStoppedAnimation<Color>(AppColors.gold),
                     ),
