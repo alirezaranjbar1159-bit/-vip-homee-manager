@@ -157,7 +157,7 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.loadingMore) {
-      return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: AppColors.gold)));
+      return const Padding(padding: EdgeInsets.all(12), child: LoadingView(message: 'در حال دریافت سفارش‌های بیشتر...'));
     }
     if (state.loadMoreError != null) {
       return Padding(
