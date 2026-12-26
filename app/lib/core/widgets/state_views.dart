@@ -1,152 +1,170 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Shared VIP HOMEE loader used by every feature while its data is loading.
-class LoadingView extends StatefulWidget {
+/// Shared VIP HOMEE loading poster. The bedroom and ostrich remain static;
+/// only the gold progress indicator animates.
+class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.message});
   final String? message;
 
   @override
-  State<LoadingView> createState() => _LoadingViewState();
-}
-
-class _LoadingViewState extends State<LoadingView>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 820),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        AnimatedBuilder(
-          animation: _motion,
-          builder: (context, _) => CustomPaint(
-            size: const Size(104, 76),
-            painter: _MiniOstrichPainter(_motion.value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: AspectRatio(
+          aspectRatio: 9 / 16,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  'assets/file_000000004fcc91f58333c41560724f46.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x22000000),
+                        Color(0x33000000),
+                        Color(0xE6000000),
+                      ],
+                      stops: [0, .48, 1],
+                    ),
+                  ),
+                ),
+                const Positioned(
+                  top: 22,
+                  left: 0,
+                  right: 0,
+                  child: Text(
+                    'VIP HOMEE',
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 3,
+                      shadows: [Shadow(color: Colors.black87, blurRadius: 12)],
+                    ),
+                  ),
+                ),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 132,
+                  child: SizedBox(
+                    height: 190,
+                    child: CustomPaint(painter: _StaticOstrichPainter()),
+                  ),
+                ),
+                Positioned(
+                  left: 28,
+                  right: 28,
+                  bottom: 48,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        message ?? 'در حال بارگذاری...',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFFFFE8B0),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          shadows: [Shadow(color: Colors.black, blurRadius: 8)],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: const LinearProgressIndicator(
+                          minHeight: 6,
+                          backgroundColor: Color(0x665C4827),
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.gold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        if (widget.message != null) ...[
-          const SizedBox(height: 8),
-          Text(widget.message!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted)),
-        ],
-      ]),
+      ),
     );
   }
 }
 
-class _MiniOstrichPainter extends CustomPainter {
-  const _MiniOstrichPainter(this.progress);
-  final double progress;
-
-  static const gold = Color(0xFFFFD36A);
-  static const paleGold = Color(0xFFFFE7A0);
-  static const darkGold = Color(0xFF9B641F);
+/// A still, gold illustration: no body, leg, trail, or background animation.
+class _StaticOstrichPainter extends CustomPainter {
+  const _StaticOstrichPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final phase = progress * math.pi * 2;
-    final bob = math.sin(phase * 2) * 2.2;
-    final scale = size.width / 104;
-    canvas.save();
-    canvas.scale(scale);
-    canvas.translate(0, bob);
-
-    final glow = Paint()
-      ..color = gold.withValues(alpha: .12)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
-    canvas.drawOval(const Rect.fromLTWH(13, 59, 75, 8), glow);
-
-    // Feathered body and tail, facing right.
-    final body = Paint()
+    final gold = Paint()
       ..shader = const LinearGradient(
-        colors: [paleGold, gold, darkGold],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(const Rect.fromLTWH(24, 22, 54, 38));
-    canvas.drawOval(const Rect.fromLTWH(24, 25, 54, 34), body);
-    final dark = Paint()..color = const Color(0xFF282019);
-    canvas.drawOval(const Rect.fromLTWH(31, 28, 43, 27), dark);
-    for (var i = 0; i < 5; i++) {
-      final y = 31.0 + i * 5;
+        colors: [Color(0xFFFFE7A0), Color(0xFFFFC64D), Color(0xFF9B641F)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Offset.zero & size);
+    final dark = Paint()..color = const Color(0xFF302316);
+    final line = Paint()
+      ..color = const Color(0xFFFFD36A)
+      ..strokeWidth = 8
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    canvas.save();
+    canvas.translate(size.width * .50, size.height * .08);
+    canvas.scale(size.width / 250);
+
+    canvas.drawOval(const Rect.fromLTWH(-63, 73, 126, 78), gold);
+    canvas.drawOval(const Rect.fromLTWH(-51, 82, 101, 57), dark);
+
+    for (var i = 0; i < 6; i++) {
       final feather = Path()
-        ..moveTo(37, y)
-        ..quadraticBezierTo(17 - i * 2, y - 5, 9, y + 1)
-        ..quadraticBezierTo(23, y + 9, 39, y + 5)
+        ..moveTo(-48, 92 + i * 7)
+        ..quadraticBezierTo(-91, 67 + i * 7, -111, 91 + i * 7)
+        ..quadraticBezierTo(-81, 119 + i * 6, -48, 108 + i * 6)
         ..close();
-      canvas.drawPath(feather, Paint()
-        ..color = i.isEven ? gold : darkGold
-        ..style = PaintingStyle.fill);
-      canvas.drawPath(feather, Paint()
-        ..color = paleGold.withValues(alpha: .7)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = .7);
+      canvas.drawPath(feather, Paint()..color = i.isEven
+          ? const Color(0xFFFFD36A)
+          : const Color(0xFFB87922));
     }
 
-    // Long curved neck, head and beak.
     final neck = Path()
-      ..moveTo(66, 34)
-      ..cubicTo(77, 25, 70, 8, 83, 7)
-      ..cubicTo(88, 6, 91, 10, 88, 14);
-    canvas.drawPath(neck, Paint()
-      ..color = gold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round);
-    canvas.drawCircle(const Offset(86, 8), 5, Paint()..color = paleGold);
-    canvas.drawCircle(const Offset(88, 7), 1.1, dark);
+      ..moveTo(35, 91)
+      ..cubicTo(63, 61, 50, 17, 78, 8)
+      ..cubicTo(94, 2, 105, 15, 98, 29);
+    canvas.drawPath(neck, line);
+    canvas.drawCircle(const Offset(91, 12), 14, gold);
+    canvas.drawCircle(const Offset(97, 9), 2.6, dark);
     final beak = Path()
-      ..moveTo(90, 8)
-      ..lineTo(101, 11)
-      ..lineTo(90, 13)
+      ..moveTo(103, 14)
+      ..lineTo(125, 21)
+      ..lineTo(103, 26)
       ..close();
-    canvas.drawPath(beak, Paint()..color = gold);
+    canvas.drawPath(beak, Paint()..color = const Color(0xFFFFC64D));
 
-    // Alternating long running legs.
-    for (var i = 0; i < 2; i++) {
-      final swing = math.sin(phase + i * math.pi);
-      final hip = Offset(i == 0 ? 42 : 59, 53);
-      final lift = math.max(0.0, swing).toDouble() * 7;
-      final knee = Offset(hip.dx + swing * 9, 63 - lift);
-      final ankle = Offset(knee.dx + swing * 8, 70 - lift);
-      final legPaint = Paint()
-        ..color = i == 0 ? paleGold : gold
-        ..strokeWidth = 2.8
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(hip, knee, legPaint);
-      canvas.drawLine(knee, ankle, legPaint..strokeWidth = 2.1);
-      canvas.drawLine(ankle, Offset(ankle.dx + 7, ankle.dy + 1),
-          legPaint..strokeWidth = 1.8);
-    }
-
-    // Short gold speed trails.
-    final trail = Paint()
-      ..color = gold.withValues(alpha: .5)
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 3; i++) {
-      final y = 25.0 + i * 7 + math.sin(phase + i) * 1.5;
-      canvas.drawLine(Offset(0, y), Offset(12 + i * 3, y), trail);
-    }
+    canvas.drawLine(const Offset(-28, 143), const Offset(-42, 177), line);
+    canvas.drawLine(const Offset(-42, 177), const Offset(-62, 181), line..strokeWidth = 5);
+    canvas.drawLine(const Offset(24, 143), const Offset(39, 177), line..strokeWidth = 8);
+    canvas.drawLine(const Offset(39, 177), const Offset(60, 181), line..strokeWidth = 5);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant _MiniOstrichPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+  bool shouldRepaint(covariant _StaticOstrichPainter oldDelegate) => false;
 }
 
 class ErrorView extends StatelessWidget {
