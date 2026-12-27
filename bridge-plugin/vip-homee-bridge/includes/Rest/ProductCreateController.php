@@ -79,14 +79,6 @@ final class ProductCreateController
             }
             $office_code = sanitize_text_field((string) $request->get_param('office_code'));
             $office_code = function_exists('mb_substr') ? mb_substr($office_code, 0, 64) : substr($office_code, 0, 64);
-            global $wpdb;
-            if ($office_code !== '') {
-                $duplicate = (int) $wpdb->get_var($wpdb->prepare(
-                    "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s LIMIT 1",
-                    '_vipb_office_code', $office_code
-                ));
-                if ($duplicate > 0) return new \WP_Error('vipb_duplicate_office_code', 'این کد دفتر قبلاً برای کالای دیگری ثبت شده است.', ['status' => 409]);
-            }
             $sku = sanitize_text_field((string) $request->get_param('sku'));
             if ($sku !== '' && wc_get_product_id_by_sku($sku)) {
                 return new \WP_Error('vipb_duplicate_sku', 'شناسه کالا تکراری است.', ['status' => 409]);
