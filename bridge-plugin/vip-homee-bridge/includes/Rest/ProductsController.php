@@ -275,15 +275,7 @@ final class ProductsController
             $code = sanitize_text_field(trim((string) $raw));
             if (function_exists('mb_substr')) $code = mb_substr($code, 0, 64);
             else $code = substr($code, 0, 64);
-            global $wpdb;
             if ($code !== '') {
-                $duplicate = (int) $wpdb->get_var($wpdb->prepare(
-                    "SELECT post_id FROM {$wpdb->postmeta}
-                     WHERE meta_key = %s AND meta_value = %s AND post_id <> %d
-                     LIMIT 1",
-                    '_vipb_office_code', $code, (int) $product->get_id()
-                ));
-                if ($duplicate > 0) return new \WP_Error('vipb_duplicate_office_code', 'This office code is already assigned to another product.', ['status' => 409]);
                 update_post_meta($product->get_id(), '_vipb_office_code', $code);
             } else {
                 delete_post_meta($product->get_id(), '_vipb_office_code');
